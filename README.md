@@ -60,7 +60,6 @@ The **How to Use** page explains the workspace and settings, and the **Animation
 ```text
 .
 ├── index.html
-├── favicon.svg
 ├── package.json
 ├── vite.config.ts
 ├── vitest.config.ts
@@ -68,6 +67,7 @@ The **How to Use** page explains the workspace and settings, and the **Animation
 │   └── workflows/
 │       └── deploy-pages.yml
 ├── public/
+│   ├── favicon.svg
 │   └── site-qr.png
 ├── tsconfig.json
 ├── tsconfig.app.json

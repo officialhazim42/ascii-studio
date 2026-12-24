@@ -99,8 +99,8 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .section-wrap { width: min(1180px, calc(100% - 72px)); margin: 0 auto; }
 .studio-section { padding-top: 95px; scroll-margin-top: 90px; }
 .section-heading { display: flex; align-items: end; justify-content: space-between; gap: 40px; margin-bottom: 34px; }
-.section-heading h2, .about-copy h2, .privacy-section h2 { margin: 10px 0 0; color: #e7efeb; font: 500 clamp(30px, 3.5vw, 43px)/1.13 var(--display); letter-spacing: -.045em; }
-.section-heading h2 span, .privacy-section h2 span { color: var(--green); }
+.section-heading h2 { margin: 10px 0 0; color: #e7efeb; font: 500 clamp(30px, 3.5vw, 43px)/1.13 var(--display); letter-spacing: -.045em; }
+.section-heading h2 span { color: var(--green); }
 .section-heading > p { max-width: 410px; margin: 0 0 3px; color: #8c9995; font-size: 13px; line-height: 1.7; }
 .studio-shell { overflow: hidden; border: 1px solid #27312f; border-radius: 9px; background: #0c1011; box-shadow: 0 28px 80px rgba(0, 0, 0, .28); }
 .studio-topbar { display: flex; height: 44px; align-items: center; justify-content: space-between; padding: 0 16px; border-bottom: 1px solid #222b2a; background: #101515; }
@@ -229,43 +229,10 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
 .export-progress progress { display: block; width: 100%; height: 4px; margin: 10px 0 8px; accent-color: #9ad8a1; }
 .export-progress .text-button { color: #efb69e; font-size: 9px; }
 
-.how-section { padding-top: 112px; scroll-margin-top: 90px; }
-.steps-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 13px; }
-.step-card { position: relative; min-height: 225px; padding: 23px 22px 18px; border: 1px solid #222d29; border-radius: 6px; background: linear-gradient(145deg, rgba(20, 30, 25, .48), rgba(10, 14, 14, .8)); }
 .step-index { position: absolute; top: 20px; right: 20px; color: #62706a; font: 10px var(--mono); }
 .step-glyph { display: grid; width: 42px; height: 42px; place-items: center; margin-bottom: 22px; border: 1px solid #304537; border-radius: 8px; background: #101a14; color: #96e5a9; font: 23px var(--mono); }
-.step-card h3 { margin: 0 0 8px; color: #dce7e0; font: 500 16px var(--display); }
-.step-card p { margin: 0; color: #83918a; font-size: 11px; line-height: 1.65; }
 .step-meta { display: block; margin-top: 17px; color: #5e7165; font: 8px var(--mono); letter-spacing: .12em; }
 
-.about-section { padding-top: 115px; scroll-margin-top: 90px; }
-.about-panel { position: relative; display: grid; grid-template-columns: 190px 1fr; gap: 45px; overflow: hidden; padding: clamp(27px, 5vw, 62px); border: 1px solid #28352f; border-radius: 8px; background: radial-gradient(ellipse at 4% 50%, rgba(54, 114, 70, .12), transparent 42%), #0c1110; }
-.about-mark { position: relative; display: grid; width: 148px; height: 148px; place-items: center; align-self: center; border: 1px solid rgba(141, 244, 174, .26); border-radius: 50%; background: radial-gradient(circle at 44% 36%, rgba(135, 233, 159, .14), rgba(12, 24, 16, .6) 67%); color: #a4edb5; font: 500 67px var(--display); box-shadow: 0 0 50px rgba(111, 224, 144, .08), inset 0 0 28px rgba(111, 224, 144, .06); }
-.about-mark::before, .about-mark::after { position: absolute; width: 200px; height: 1px; background: rgba(141, 244, 174, .16); content: ""; transform: rotate(45deg); }
-.about-mark::after { transform: rotate(-45deg); }
-.about-mark span { z-index: 1; }
-.about-mark i { position: absolute; right: 12px; bottom: 23px; z-index: 1; color: #8ff5ac; font-size: 18px; font-style: normal; }
-.about-copy { position: relative; z-index: 1; max-width: 660px; }
-.about-copy h2 { margin-top: 9px; font-size: clamp(30px, 3vw, 38px); }
-.about-copy h2 span { color: var(--green); }
-.about-intro { max-width: 510px; margin: 13px 0 23px; color: #8d9994; font-size: 12px; line-height: 1.7; }
-.developer-details { display: grid; grid-template-columns: 1fr 1fr; gap: 15px 25px; }
-.developer-details div { display: grid; gap: 6px; }
-.developer-details div:first-child { grid-column: 1 / -1; }
-.developer-details span { color: #66746e; font: 8px var(--mono); letter-spacing: .12em; }
-.developer-details strong { color: #cbd6d0; font-size: 10px; font-weight: 500; }
-.developer-links { display: flex; gap: 19px; margin-top: 22px; }
-.developer-links a { display: inline-flex; align-items: center; gap: 6px; color: #9ed5aa; font-size: 10px; transition: color .18s; }
-.developer-links a:hover { color: #d0ffd8; }
-.about-watermark { position: absolute; right: -14px; bottom: -72px; color: rgba(139, 221, 158, .025); font: 700 230px/.8 var(--display); letter-spacing: -.12em; pointer-events: none; }
-
-.privacy-section { display: grid; grid-template-columns: 47px minmax(0, 1fr) minmax(170px, 210px); align-items: center; gap: 23px; margin-top: 85px; padding: 28px; border: 1px solid #25302c; border-radius: 6px; background: #0c1110; scroll-margin-top: 100px; }
-.privacy-icon { display: grid; width: 44px; height: 44px; place-items: center; border: 1px solid #334b3a; border-radius: 8px; background: #111d15; color: #91e6a5; }
-.privacy-section h2 { margin-top: 6px; font-size: 22px; }
-.privacy-section > div:nth-child(2) p { max-width: 660px; margin: 9px 0 0; color: #89958f; font-size: 10px; line-height: 1.7; }
-.privacy-facts { display: grid; gap: 8px; padding-left: 20px; border-left: 1px solid #27322d; }
-.privacy-facts span { display: flex; align-items: center; gap: 7px; color: #9aa8a0; font-size: 9px; }
-.privacy-facts i { width: 5px; height: 5px; border-radius: 50%; background: #80d994; }
 .qr-section { display: flex; align-items: center; justify-content: space-between; gap: 32px; margin-top: 24px; padding: 28px; border: 1px solid #25302c; border-radius: 6px; background: radial-gradient(ellipse at 4% 50%, rgba(54, 114, 70, .1), transparent 42%), #0c1110; }
 .qr-copy h2 { margin: 8px 0 0; color: #e7efeb; font: 500 clamp(24px, 3vw, 34px)/1.13 var(--display); letter-spacing: -.045em; }
 .qr-copy h2 span { color: var(--green); }
@@ -349,10 +316,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .preview-stage { min-height: 235px; }
   .motion-controls { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .motion-controls .replay-button { width: 100%; }
-  .about-panel { grid-template-columns: 150px 1fr; gap: 25px; }
-  .about-mark { width: 125px; height: 125px; font-size: 58px; }
-  .privacy-section { grid-template-columns: 44px minmax(0, 1fr); }
-  .privacy-facts { grid-column: 2; grid-template-columns: repeat(3, auto); justify-content: start; padding: 12px 0 0; border-top: 1px solid #27322d; border-left: 0; }
   .home-link-grid, .guide-grid, .animation-options { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .footer-main { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
@@ -417,24 +380,6 @@ button:focus-visible, a:focus-visible, input:focus-visible, select:focus-visible
   .replay-button { width: 100%; }
   .video-export-row { align-items: stretch; }
   .export-button { width: 100%; }
-  .how-section { padding-top: 76px; }
-  .steps-grid { grid-template-columns: 1fr; gap: 9px; }
-  .step-card { min-height: 0; padding: 17px; }
-  .step-glyph { width: 37px; height: 37px; margin-bottom: 13px; }
-  .step-meta { margin-top: 12px; }
-  .about-section { padding-top: 75px; }
-  .about-panel { grid-template-columns: 1fr; gap: 23px; padding: 24px; }
-  .about-mark { width: 92px; height: 92px; font-size: 43px; }
-  .about-mark::before, .about-mark::after { width: 130px; }
-  .about-mark i { right: 8px; bottom: 13px; }
-  .developer-details { gap: 13px; }
-  .developer-details strong { font-size: 9px; }
-  .about-watermark { right: -6px; bottom: -20px; font-size: 140px; }
-  .privacy-section { grid-template-columns: 40px minmax(0, 1fr); gap: 13px; margin-top: 55px; padding: 17px; }
-  .privacy-icon { width: 38px; height: 38px; }
-  .privacy-section h2 { font-size: 20px; }
-  .privacy-section > div:nth-child(2) p { font-size: 9px; }
-  .privacy-facts { grid-template-columns: 1fr; gap: 7px; }
   .qr-section { gap: 15px; padding: 17px; }
   .qr-code-link { padding: 6px; }
   .qr-code-link img { width: clamp(88px, 26vw, 128px); }

@@ -5,7 +5,7 @@ export const characterSets = {
   dense: " .'`^\\\",:;Il!i><~+_-?][}{1)(|/tfjrxnuvczXYUJCLQ0OZmwqpdbkhao*#MW&8%B@$",
 } as const;
 
-export type CharacterSet = keyof typeof characterSets;
+export type CharacterSet = keyof typeof characterSets | "custom";
 export type RenderMode = "mono" | "color" | "terminal" | "custom";
 
 export interface AsciiOptions {
@@ -14,9 +14,12 @@ export interface AsciiOptions {
   brightness: number;
   contrast: number;
   characterSet: CharacterSet;
+  customCharacters: string;
   mode: RenderMode;
   foreground: string;
   background: string;
+  invert: boolean;
+  flipHorizontal: boolean;
 }
 
 export interface AsciiFrame {
@@ -35,6 +38,7 @@ export function pixelsToAscii(
   charset: string,
   brightness = 0,
   contrast = 0,
+  invert = false,
 ): string[] {
   if (width < 1 || height < 1 || charset.length < 1) {
     throw new Error("ASCII conversion needs pixels, dimensions, and characters.");
@@ -58,7 +62,8 @@ export function pixelsToAscii(
         pixels[offset + 1] * 0.7152 +
         pixels[offset + 2] * 0.0722;
       const value = clamp((gray + amount - 128) * contrastFactor + 128, 0, 255);
-      const index = Math.round((value / 255) * (charset.length - 1));
+      const tone = invert ? 255 - value : value;
+      const index = Math.round((tone / 255) * (charset.length - 1));
       row += charset[index];
     }
     rows.push(row);
@@ -88,16 +93,29 @@ export function drawAsciiFrame(
   if (!sampleContext) {
     throw new Error("This browser could not create a canvas for image sampling.");
   }
+  const charset = options.characterSet === "custom"
+    ? options.customCharacters
+    : characterSets[options.characterSet];
+  if (!charset.length) {
+    throw new Error("Add at least one character to the custom character set.");
+  }
   sampleContext.clearRect(0, 0, columns, rows);
+  sampleContext.save();
+  if (options.flipHorizontal) {
+    sampleContext.translate(columns, 0);
+    sampleContext.scale(-1, 1);
+  }
   sampleContext.drawImage(source, 0, 0, columns, rows);
+  sampleContext.restore();
   const image = sampleContext.getImageData(0, 0, columns, rows);
   const textRows = pixelsToAscii(
     image.data,
     columns,
     rows,
-    characterSets[options.characterSet],
+    charset,
     options.brightness,
     options.contrast,
+    options.invert,
   );
 
   const cellWidth = options.fontSize * 0.62;

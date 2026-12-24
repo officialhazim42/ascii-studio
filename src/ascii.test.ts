@@ -20,6 +20,15 @@ describe("pixelsToAscii", () => {
     expect(bright).toBe("#");
   });
 
+  it("reverses the character mapping when tone inversion is enabled", () => {
+    const pixels = new Uint8ClampedArray([
+      0, 0, 0, 255,
+      255, 255, 255, 255,
+    ]);
+
+    expect(pixelsToAscii(pixels, 2, 1, " .#", 0, 0, true)[0]).toBe("# ");
+  });
+
   it("preserves row boundaries for multi-line pixel buffers", () => {
     const pixels = new Uint8ClampedArray([
       0, 0, 0, 255, 255, 255, 255, 255,

@@ -2,18 +2,22 @@
 
 ASCII Studio is a browser-based image and video to ASCII converter built with React, TypeScript, Vite, the Canvas 2D API, and the HTML5 Video API. Media is decoded and processed locally in your browser; the project has no backend, account flow, API key, or external runtime dependency.
 
+**Live website:** [officialhazim42.github.io/ascii-studio](https://officialhazim42.github.io/ascii-studio/)
+
 ## Features
 
 - Drag-and-drop or browse for JPG, JPEG, PNG, and WEBP images.
-- Real pixel-to-character conversion with standard, block, minimal, and dense character sets.
-- Live image adjustments for character columns, font size, brightness, and contrast.
+- Real pixel-to-character conversion with standard, block, minimal, dense, and custom character ramps.
+- Live image adjustments for character columns, font size, brightness, contrast, tone inversion, and horizontal flipping.
 - Monochrome, full-color, green-terminal, and custom text-color rendering, plus a configurable background.
 - Side-by-side original and ASCII previews.
-- Export image artwork as PNG or plain-text ASCII.
+- Falling-character and wave-reveal animations for still images, with adjustable playback speed.
+- Export image artwork as PNG or plain-text ASCII, or record a motion preview when the browser supports canvas recording.
 - Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
 - Adjust video character density, color treatment, font size, brightness, contrast, and rendering rate.
 - Record the rendered ASCII canvas to WebM or MP4 when the browser's `MediaRecorder` reports that format as supported.
-- Responsive dark interface, local-file handling, and user-facing feedback for unsupported media and export errors.
+- Separate How to Use, Animations, About, Privacy Policy, About the Developer, and Terms of Use pages.
+- Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
 
 ## Requirements
 
@@ -38,16 +42,18 @@ npm run build
 npm run preview
 ```
 
-`npm run build` type-checks the React/TypeScript application before producing the static site in `dist/`. Deploy the contents of `dist/` to a static host; no server-side processing is needed.
+`npm run build` type-checks the React/TypeScript application before producing the static site in `dist/`. The GitHub Pages workflow adds a `404.html` fallback so the site's separate pages work when opened directly. Deploy the contents of `dist/` to a static host; no server-side processing is needed.
 
 ## Using the studio
 
-1. Select **Image converter** or **Video converter**.
+1. Select **Image converter** or **Video converter** in the Studio.
 2. Drop a supported local file into the upload area or browse to select it.
-3. Tune the render settings. For video, press play to see continuously converted frames.
-4. Download the image as PNG or TXT. For a video, choose **Record ASCII video**; the browser records the rendered canvas while playback runs. It downloads the captured result when playback ends or when you stop and save.
+3. Tune the render settings, or open the image motion controls to choose **Falling characters**, **Wave reveal**, or a still preview and set the speed.
+4. Download the image as PNG or TXT. For an animated image, choose **Export animation** to record one reveal as a browser-supported video. For a video, choose **Record ASCII video**; the browser records the rendered canvas while playback runs.
 
 The video export contains the ASCII canvas only, with no audio. Export is shown only when the browser exposes canvas capture and MediaRecorder; the available recording format is selected from the formats reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
+
+The **How to Use** page explains the workspace and settings, and the **Animations** page describes the available motion previews.
 
 ## Project layout
 
@@ -58,6 +64,11 @@ The video export contains the ASCII canvas only, with no audio. Export is shown 
 ├── package.json
 ├── vite.config.ts
 ├── vitest.config.ts
+├── .github/
+│   └── workflows/
+│       └── deploy-pages.yml
+├── public/
+│   └── site-qr.png
 ├── tsconfig.json
 ├── tsconfig.app.json
 ├── tsconfig.node.json
@@ -69,14 +80,8 @@ The video export contains the ASCII canvas only, with no audio. Export is shown 
     └── styles.css
 ```
 
-## Privacy
+## Privacy and legal pages
 
-Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted.
+Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted. GitHub Pages may process basic connection information to serve the website.
 
-## Developer
-
-Created by [Hazim Bashir Faqeer](https://haxim.vercel.app/), Android Developer & Software Creator.
-
-- [GitHub](https://github.com/officialhazim42)
-- [Portfolio](https://haxim.vercel.app/)
-- [Email](mailto:hazimbashir.dev@gmail.com)
+The website includes separate **Privacy Policy**, **Terms of Use**, and **About the Developer** pages.

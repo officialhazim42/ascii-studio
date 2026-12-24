@@ -851,6 +851,26 @@ function App() {
           <div><span className="eyebrow">PRIVACY, BY DESIGN</span><h2>Your media stays <span>yours.</span></h2><p>ASCII Studio works in your browser. Selected media is not sent to a server, and there are no accounts, trackers, or API keys. Temporary preview URLs are released when you replace the media or leave the page.</p></div>
           <div className="privacy-facts"><span><i /> No server uploads</span><span><i /> No sign-in</span><span><i /> No stored files</span></div>
         </section>
+
+        <section className="qr-section section-wrap" aria-labelledby="qr-title">
+          <div className="qr-copy">
+            <span className="eyebrow">SHARE ASCII STUDIO</span>
+            <h2 id="qr-title">Take it with you<span>.</span></h2>
+            <p>Scan the QR code to open ASCII Studio on your phone or another device.</p>
+            <a className="qr-direct-link" href="https://officialhazim42.github.io/ascii-studio/" target="_blank" rel="noreferrer">
+              Open the live website <Icon name="arrow" size={15} />
+            </a>
+          </div>
+          <a
+            className="qr-code-link"
+            href="https://officialhazim42.github.io/ascii-studio/"
+            target="_blank"
+            rel="noreferrer"
+            aria-label="Open ASCII Studio live website"
+          >
+            <img src={`${import.meta.env.BASE_URL}site-qr.png`} alt="Scan to open ASCII Studio live website" />
+          </a>
+        </section>
       </main>
 
       <footer className="site-footer">

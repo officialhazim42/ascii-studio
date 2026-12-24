@@ -868,7 +868,7 @@ function App() {
             rel="noreferrer"
             aria-label="Open ASCII Studio live website"
           >
-            <img src={`${import.meta.env.BASE_URL}site-qr.png`} alt="Scan to open ASCII Studio live website" />
+            <img src="/ascii-studio/site-qr.png" alt="Scan to open ASCII Studio live website" />
           </a>
         </section>
       </main>

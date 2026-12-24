@@ -89,12 +89,14 @@ All settings and behavior are in `index.html`.
 - **Scene sequence and captions:** edit the `build()` function.
 - **Colors and layout:** adjust the CSS rules in the `<style>` block and the scene color values.
 - **Portfolio credit:** edit the link and label in the `#credit` element.
+- **Browser tab icon:** replace `favicon.svg` and update its `<link rel="icon">` reference in `index.html` if you use another file.
 
 ## Project structure
 
 ```text
 .
 ├── index.html
+├── favicon.svg
 ├── README.md
 └── screenshots/
     ├── galaxy-scene.png
@@ -106,6 +108,7 @@ All settings and behavior are in `index.html`.
 
 - HTML5 and CSS3
 - JavaScript
+- SVG favicon
 - [Three.js r128](https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js)
 - WebGL for 3D rendering
 - Canvas 2D API for text textures

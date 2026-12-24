@@ -1,151 +1,82 @@
-# Every Universe Says I Love You
+# ASCII Studio
 
-An interactive 3D love message made with HTML, CSS, JavaScript, and Three.js. Thousands of “I love you” phrases in different languages move through a sequence of scenes before forming a personalized message.
-
-![Opening screen with multilingual text particles](screenshots/opening-screen.png)
-
-## Contents
-
-- [Project overview](#project-overview)
-- [Features](#features)
-- [Screenshots](#screenshots)
-- [How it works](#how-it-works)
-- [Run locally](#run-locally)
-- [Usage and controls](#usage-and-controls)
-- [Customization](#customization)
-- [Project structure](#project-structure)
-- [Technologies](#technologies)
-- [Deployment](#deployment)
-- [Browser support and troubleshooting](#browser-support-and-troubleshooting)
-- [Known limitations](#known-limitations)
-- [Credits and license](#credits-and-license)
-
-## Project overview
-
-The page begins with a field of phrases saying “I love you” in more than 100 languages. After the visitor enters a name, animated particles transition through a star field, heart, galaxy, rose, and personalized closing message.
-
-The project is a single-page static website. The markup, styles, animation logic, and scene data are all in `index.html`; there is no build step or package installation.
+ASCII Studio is a browser-based image and video to ASCII converter built with React, TypeScript, Vite, the Canvas 2D API, and the HTML5 Video API. Media is decoded and processed locally in your browser; the project has no backend, account flow, API key, or external runtime dependency.
 
 ## Features
 
-- Thousands of animated text particles rendered as a 3D scene.
-- Multilingual phrases displayed across the opening scene.
-- Animated star, heart, galaxy, rose, name, and final-message scenes.
-- A personalized name in the closing scenes.
-- Pointer and touch gestures for rotating and interacting with the scene.
-- Responsive particle count and rendering settings for smaller screens.
-- Heartbeat sound effect during selected scenes, when browser audio is available.
-- Static-site deployment; Three.js is loaded from a CDN.
+- Drag-and-drop or browse for JPG, JPEG, PNG, and WEBP images.
+- Real pixel-to-character conversion with standard, block, minimal, and dense character sets.
+- Live image adjustments for character columns, font size, brightness, and contrast.
+- Monochrome, full-color, green-terminal, and custom text-color rendering, plus a configurable background.
+- Side-by-side original and ASCII previews.
+- Export image artwork as PNG or plain-text ASCII.
+- Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
+- Adjust video character density, color treatment, font size, brightness, contrast, and rendering rate.
+- Record the rendered ASCII canvas to WebM or MP4 when the browser's `MediaRecorder` reports that format as supported.
+- Responsive dark interface, local-file handling, and user-facing feedback for unsupported media and export errors.
 
-## Screenshots
+## Requirements
 
-| Opening screen | Heart scene after entering a name |
-| --- | --- |
-| ![Opening screen](screenshots/opening-screen.png) | ![Personalized animated scene](screenshots/personalized-scene.png) |
-
-| Galaxy scene |
-| --- |
-| ![Galaxy scene](screenshots/galaxy-scene.png) |
-
-## How it works
-
-1. The browser loads Three.js from the CDN.
-2. The page draws the multilingual phrases into a texture atlas.
-3. Three.js renders the phrases as instanced particles using custom shaders.
-4. When a name is submitted, the scene transitions animate the particles into each shape.
-5. Pointer and touch events rotate the group, scatter particles, or advance to the next scene.
+- Node.js 20.19+ or 22.12+ and npm.
+- A current browser with JavaScript and Canvas 2D support.
+- Video preview/export requires a browser-supported codec. Video recording additionally requires canvas capture and `MediaRecorder` support.
 
 ## Run locally
 
-You need a modern browser with WebGL enabled and an internet connection to load the Three.js CDN.
+```powershell
+npm install
+npm run dev
+```
 
-1. Open PowerShell in the project directory.
-2. Start a local static server:
+Open the local URL printed by Vite.
 
-   ```powershell
-   python -m http.server 4173
-   ```
+## Build and test
 
-3. Visit [http://127.0.0.1:4173](http://127.0.0.1:4173).
+```powershell
+npm run test
+npm run build
+npm run preview
+```
 
-You can also open the folder in VS Code and use the Live Server extension. A local server is recommended instead of opening the HTML file directly.
+`npm run build` type-checks the React/TypeScript application before producing the static site in `dist/`. Deploy the contents of `dist/` to a static host; no server-side processing is needed.
 
-## Usage and controls
+## Using the studio
 
-1. Enter a name (up to 16 characters) and select **Open it**. Leaving the field empty uses “You.”
-2. Drag with a mouse or swipe with a finger to rotate the scene.
-3. Tap or click to scatter the particles.
-4. Double-tap or double-click to advance to the next scene.
+1. Select **Image converter** or **Video converter**.
+2. Drop a supported local file into the upload area or browse to select it.
+3. Tune the render settings. For video, press play to see continuously converted frames.
+4. Download the image as PNG or TXT. For a video, choose **Record ASCII video**; the browser records the rendered canvas while playback runs. It downloads the captured result when playback ends or when you stop and save.
 
-The animation proceeds automatically. The final message remains on screen until the visitor advances the scene.
+The video export contains the ASCII canvas only, with no audio. Export is shown only when the browser exposes canvas capture and MediaRecorder; the available recording format is selected from the formats reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
 
-## Customization
-
-All settings and behavior are in `index.html`.
-
-- **Opening text and name input:** edit the `<form id="start">` markup.
-- **Language phrases:** edit the `L` phrase list in the script.
-- **Particle count:** adjust `N`, which uses a smaller count on touch-oriented or narrow screens.
-- **Scene sequence and captions:** edit the `build()` function.
-- **Colors and layout:** adjust the CSS rules in the `<style>` block and the scene color values.
-- **Portfolio credit:** edit the link and label in the `#credit` element.
-- **Browser tab icon:** replace `favicon.svg` and update its `<link rel="icon">` reference in `index.html` if you use another file.
-
-## Project structure
+## Project layout
 
 ```text
 .
 ├── index.html
 ├── favicon.svg
-├── README.md
-└── screenshots/
-    ├── galaxy-scene.png
-    ├── opening-screen.png
-    └── personalized-scene.png
+├── package.json
+├── vite.config.ts
+├── vitest.config.ts
+├── tsconfig.json
+├── tsconfig.app.json
+├── tsconfig.node.json
+└── src/
+    ├── App.tsx
+    ├── ascii.ts
+    ├── ascii.test.ts
+    ├── main.tsx
+    └── styles.css
 ```
 
-## Technologies
+## Privacy
 
-- HTML5 and CSS3
-- JavaScript
-- SVG favicon
-- [Three.js r128](https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js)
-- WebGL for 3D rendering
-- Canvas 2D API for text textures
-- Web Audio API for the heartbeat effect
+Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted.
 
-## Deployment
+## Developer
 
-This is a static website. Deploy the project folder to a static host such as GitHub Pages, Vercel, Netlify, or Cloudflare Pages. Set the project root (the directory containing `index.html`) as the site root. No build command is required.
+Created by [Hazim Bashir Faqeer](https://haxim.vercel.app/), Android Developer & Software Creator.
 
-## Browser support and troubleshooting
-
-Use an up-to-date version of Chrome, Edge, Firefox, or Safari with hardware acceleration and WebGL enabled.
-
-### The scene is blank or Three.js does not load
-
-- Check your internet connection; the page loads Three.js from Cloudflare's CDN.
-- Confirm that WebGL is enabled and supported by your browser.
-- Try a current browser version and reload the page.
-
-### The animation is slow
-
-Rendering performance depends on the device and browser. Close other graphics-heavy tabs, and lower `N` in `index.html` if needed.
-
-### The heartbeat is not audible
-
-Some browsers only allow audio after a user gesture, and some devices or browser settings may disable it. The animation does not depend on audio.
-
-## Known limitations
-
-- Requires an internet connection to load the Three.js CDN dependency.
-- Audio availability depends on browser policies and device settings.
-- There is no automated test suite or build process in this project.
-- Rendering speed varies with device, browser, and WebGL support.
-
-## Credits and license
-
-Created by [Hazim](https://haxim.vercel.app).
-
-Three.js is provided by its respective authors and contributors. See the [Three.js project](https://threejs.org/) for details.
-
+- [GitHub](https://github.com/officialhazim42)
+- [Portfolio](https://haxim.vercel.app/)
+- [Email](mailto:hazimbashir.dev@gmail.com)

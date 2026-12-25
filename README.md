@@ -12,11 +12,12 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Monochrome, full-color, green-terminal, and custom text-color rendering, plus a configurable background.
 - Side-by-side original and ASCII previews.
 - Falling-character, wave, circular-reveal, and pixel-snowfall animations for still images, with adjustable playback speed and animation export.
-- Export image artwork as PNG or plain-text ASCII, or record a motion preview when the browser supports canvas recording.
+- Export still image artwork as PNG or plain-text ASCII. Generated image animations can be previewed before downloading.
+- Dedicated Home, Studio, Image, Video, How to Use, About the Developer, Privacy Policy, and Terms of Use pages.
 - Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
-- Adjust video character density, color treatment, font size, brightness, contrast, and rendering rate.
-- Record the rendered ASCII canvas to WebM or MP4 when the browser's `MediaRecorder` reports that format as supported.
-- Dedicated Home, Studio, How to Use, About, Privacy Policy, About the Developer, and Terms of Use pages.
+- Eighteen video styles: classic, dense, minimal, terminal, Matrix, amber, cyberpunk, color, negative, high-contrast, Braille, blocks, binary, edge detection, Floyd–Steinberg dithering, animated characters, animated gradient, and custom characters.
+- Adjust video character density, font size, brightness, contrast, render rate, color treatment, and custom characters.
+- Generate a video export preview first; download only after explicitly confirming with the Download button.
 - A persistent dark/light theme toggle.
 - Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
 
@@ -47,14 +48,14 @@ npm run preview
 
 ## Using the studio
 
-1. Select **Image converter** or **Video converter** in the Studio.
+1. Open **Studio**, then choose the separate **Image** or **Video** workspace.
 2. Drop a supported local file into the upload area or browse to select it.
 3. Tune the render settings, or open the image motion controls to choose **Falling characters**, **Wave reveal**, **Circular reveal**, **Pixel snowfall**, or a still preview and set the speed.
-4. Download the image as PNG or TXT. For an animated image, choose **Export animation** to record one reveal as a browser-supported video. For a video, choose **Record ASCII video**; the browser records the rendered canvas while playback runs.
+4. Download a still image as PNG or TXT. For an animated image or video, generate and review the video preview first, then choose its explicit **Download** button.
 
-The video export contains the ASCII canvas only, with no audio. Export is shown only when the browser exposes canvas capture and MediaRecorder; the available recording format is selected from the formats reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
+Video exports contain the ASCII canvas only, with no audio. Recording requires browser canvas capture and `MediaRecorder`; the available format is selected from those reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
 
-The **How to Use** page explains the workspace and settings. The **Studio** page contains the image and video converters, including image motion previews and exports.
+The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/how-to-use`, and the information pages.
 
 ## Project layout
 
@@ -83,6 +84,6 @@ The **How to Use** page explains the workspace and settings. The **Studio** page
 
 ## Privacy and legal pages
 
-Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted. GitHub Pages may process basic connection information to serve the website.
+Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage. GitHub Pages may process basic connection information to serve the website.
 
 The website includes separate **Privacy Policy**, **Terms of Use**, and **About the Developer** pages.

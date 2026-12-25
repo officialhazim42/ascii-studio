@@ -12,6 +12,8 @@ import {
   type AsciiOptions,
   type CharacterSet,
   type RenderMode,
+  type VideoStyle,
+  videoStyles,
 } from "./ascii";
 
 type StudioMode = "image" | "video";
@@ -20,6 +22,13 @@ type Theme = "dark" | "light";
 const SITE_BASE = "/ascii-studio";
 type ImageSource = { file: File; url: string };
 type VideoSource = { file: File; url: string };
+type ExportPreview = { blob: Blob; url: string; type: string; extension: string };
+type VideoExportPreview = ExportPreview & {
+  duration: number;
+  width: number;
+  height: number;
+  style: string;
+};
 
 const initialOptions: AsciiOptions = {
   columns: 100,
@@ -29,6 +38,7 @@ const initialOptions: AsciiOptions = {
   characterSet: "standard",
   customCharacters: " .:-=+*#%@",
   mode: "mono",
+  videoStyle: "classic",
   foreground: "#d8f6df",
   background: "#080d0a",
   invert: false,
@@ -131,12 +141,16 @@ function ControlPanel({
   isVideo = false,
   fps = 12,
   onFpsChange,
+  onReset,
+  disabled = false,
 }: {
   options: AsciiOptions;
   onChange: <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => void;
   isVideo?: boolean;
   fps?: number;
   onFpsChange?: (fps: number) => void;
+  onReset?: () => void;
+  disabled?: boolean;
 }) {
   return (
     <aside className="control-panel">
@@ -145,13 +159,30 @@ function ControlPanel({
           <span className="eyebrow">TUNE YOUR OUTPUT</span>
           <h3>Render settings</h3>
         </div>
-        <span className="settings-mark">⌘</span>
+        <div className="panel-title-actions">
+          {onReset && <button className="quiet-button reset-button" type="button" disabled={disabled} onClick={onReset}>Reset</button>}
+          <span className="settings-mark">⌘</span>
+        </div>
       </div>
+
+      {isVideo && (
+        <label className="select-control video-style-control">
+          <span className="control-label">ASCII video style</span>
+          <select
+            value={options.videoStyle}
+            disabled={disabled}
+            onChange={(event) => onChange("videoStyle", event.currentTarget.value as VideoStyle)}
+          >
+            {videoStyles.map((style) => <option key={style.value} value={style.value}>{style.label}</option>)}
+          </select>
+        </label>
+      )}
 
       <label className="select-control">
         <span className="control-label">Character set</span>
         <select
           value={options.characterSet}
+          disabled={disabled}
           onChange={(event) => onChange("characterSet", event.currentTarget.value as CharacterSet)}
         >
           <option value="standard">Standard · balanced</option>
@@ -162,13 +193,14 @@ function ControlPanel({
         </select>
       </label>
 
-      {options.characterSet === "custom" && (
+      {(options.characterSet === "custom" || (isVideo && options.videoStyle === "custom")) && (
         <label className="select-control">
           <span className="control-label">Your symbols</span>
           <input
             className="text-input"
             type="text"
             maxLength={24}
+            disabled={disabled}
             value={options.customCharacters}
             onChange={(event) => onChange("customCharacters", event.currentTarget.value)}
             aria-label="Custom ASCII character ramp"
@@ -190,6 +222,7 @@ function ControlPanel({
             <button
               className={options.mode === value ? "segment active" : "segment"}
               type="button"
+              disabled={disabled}
               key={value}
               onClick={() => onChange("mode", value)}
               aria-pressed={options.mode === value}
@@ -201,8 +234,8 @@ function ControlPanel({
       </div>
 
       <div className="render-toggles">
-        <label><input type="checkbox" checked={options.invert} onChange={(event) => onChange("invert", event.currentTarget.checked)} /> Invert tones</label>
-        <label><input type="checkbox" checked={options.flipHorizontal} onChange={(event) => onChange("flipHorizontal", event.currentTarget.checked)} /> Flip horizontally</label>
+        <label><input type="checkbox" checked={options.invert} disabled={disabled} onChange={(event) => onChange("invert", event.currentTarget.checked)} /> Invert tones</label>
+        <label><input type="checkbox" checked={options.flipHorizontal} disabled={disabled} onChange={(event) => onChange("flipHorizontal", event.currentTarget.checked)} /> Flip horizontally</label>
       </div>
 
       <RangeControl
@@ -211,6 +244,7 @@ function ControlPanel({
         min={40}
         max={160}
         suffix=" cols"
+        disabled={disabled}
         onChange={(value) => onChange("columns", value)}
       />
       <RangeControl
@@ -219,6 +253,7 @@ function ControlPanel({
         min={8}
         max={18}
         suffix=" px"
+        disabled={disabled}
         onChange={(value) => onChange("fontSize", value)}
       />
       <RangeControl
@@ -226,6 +261,7 @@ function ControlPanel({
         value={options.brightness}
         min={-60}
         max={60}
+        disabled={disabled}
         onChange={(value) => onChange("brightness", value)}
       />
       <RangeControl
@@ -233,6 +269,7 @@ function ControlPanel({
         value={options.contrast}
         min={-60}
         max={60}
+        disabled={disabled}
         onChange={(value) => onChange("contrast", value)}
       />
 
@@ -244,6 +281,7 @@ function ControlPanel({
               <input
                 type="color"
                 value={options.foreground}
+                disabled={disabled}
                 onChange={(event) => onChange("foreground", event.currentTarget.value)}
                 aria-label="ASCII text color"
               />
@@ -257,6 +295,7 @@ function ControlPanel({
             <input
               type="color"
               value={options.background}
+              disabled={disabled}
               onChange={(event) => onChange("background", event.currentTarget.value)}
               aria-label="ASCII background color"
             />
@@ -266,7 +305,7 @@ function ControlPanel({
       </div>
 
       {isVideo && onFpsChange && (
-        <RangeControl label="Render rate" value={fps} min={6} max={24} suffix=" fps" onChange={onFpsChange} />
+        <RangeControl label="Render rate" value={fps} min={6} max={24} suffix=" fps" disabled={disabled} onChange={onFpsChange} />
       )}
       <p className="panel-note"><Icon name="spark" size={15} /> Adjustments update the real pixel render.</p>
     </aside>
@@ -322,9 +361,11 @@ function UploadZone({
 function ImageConverter({
   options,
   onChange,
+  onReset,
 }: {
   options: AsciiOptions;
   onChange: <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => void;
+  onReset: () => void;
 }) {
   const [image, setImage] = useState<ImageSource | null>(null);
   const [loadedImage, setLoadedImage] = useState<HTMLImageElement | null>(null);
@@ -337,6 +378,7 @@ function ImageConverter({
   const [animationRunning, setAnimationRunning] = useState(false);
   const [recordingAnimation, setRecordingAnimation] = useState(false);
   const [canRecordAnimation, setCanRecordAnimation] = useState(false);
+  const [animationPreview, setAnimationPreview] = useState<ExportPreview | null>(null);
   const outputRef = useRef<HTMLCanvasElement>(null);
   const animationRef = useRef<HTMLCanvasElement>(null);
   const sampleRef = useRef<HTMLCanvasElement>(null);
@@ -416,6 +458,14 @@ function ImageConverter({
       setError(renderError instanceof Error ? renderError.message : "The image could not be converted.");
     }
   }, [loadedImage, options]);
+
+  useEffect(() => {
+    setAnimationPreview(null);
+  }, [loadedImage, options, animationStyle, animationSpeed]);
+
+  useEffect(() => () => {
+    if (animationPreview) URL.revokeObjectURL(animationPreview.url);
+  }, [animationPreview]);
 
   useEffect(() => {
     const source = outputRef.current;
@@ -575,8 +625,8 @@ function ImageConverter({
           return;
         }
         const extension = type.includes("mp4") ? "mp4" : "webm";
-        downloadBlob(result, `ascii-studio-animation.${extension}`);
-        setMessage("Animation exported.");
+        setAnimationPreview({ blob: result, url: URL.createObjectURL(result), type, extension });
+        setMessage("Animation preview is ready. Review it before downloading.");
       };
       recorder.start(250);
       setError("");
@@ -615,7 +665,7 @@ function ImageConverter({
                 <span className="file-chip">IMG</span>
                 <div><strong>{image.file.name}</strong><span>{formatBytes(image.file.size)}{loadedImage ? ` · ${loadedImage.naturalWidth} × ${loadedImage.naturalHeight}` : " · Reading image…"}</span></div>
               </div>
-              <button type="button" className="quiet-button" onClick={() => { setImage(null); setLoadedImage(null); setFrameText(""); setError(""); setMessage(""); }}>
+              <button type="button" className="quiet-button" disabled={recordingAnimation} onClick={() => { setImage(null); setLoadedImage(null); setFrameText(""); setError(""); setMessage(""); }}>
                 Replace file
               </button>
             </div>
@@ -662,9 +712,24 @@ function ImageConverter({
                 onClick={recordingAnimation ? stopAnimationExport : exportAnimation}
               >
                 <Icon name={recordingAnimation ? "video" : "download"} size={15} />
-                {recordingAnimation ? "Stop & save" : canRecordAnimation ? "Export animation" : "Export unavailable"}
+                {recordingAnimation ? "Finish preview" : canRecordAnimation ? "Generate preview" : "Export unavailable"}
               </button>
             </div>
+            {animationPreview && (
+              <section className="export-review" aria-label="Generated image animation preview">
+                <div className="export-review-heading">
+                  <div><span className="eyebrow">READY TO REVIEW</span><h3>Animation preview</h3></div>
+                  <span className="export-format">{animationPreview.type} · {formatBytes(animationPreview.blob.size)}</span>
+                </div>
+                <video src={animationPreview.url} controls playsInline aria-label="Preview the generated ASCII animation" />
+                <div className="export-review-actions">
+                  <button className="button button-outline" type="button" onClick={() => setAnimationPreview(null)}>Back to editor</button>
+                  <button className="button button-primary" type="button" onClick={() => downloadBlob(animationPreview.blob, `ascii-studio-animation.${animationPreview.extension}`)}>
+                    <Icon name="download" size={16} /> Download animation
+                  </button>
+                </div>
+              </section>
+            )}
             {error && <p className="notice error-notice" role="alert">{error}</p>}
             {message && <p className="notice success-notice" role="status">{message}</p>}
             <div className="download-row">
@@ -680,7 +745,7 @@ function ImageConverter({
         {!image && message && <p className="notice success-notice" role="status">{message}</p>}
         <canvas ref={sampleRef} className="offscreen-canvas" aria-hidden="true" />
       </div>
-      <ControlPanel options={options} onChange={onChange} />
+      <ControlPanel options={options} onChange={onChange} onReset={onReset} disabled={recordingAnimation} />
     </div>
   );
 }
@@ -688,9 +753,11 @@ function ImageConverter({
 function VideoConverter({
   options,
   onChange,
+  onReset,
 }: {
   options: AsciiOptions;
   onChange: <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => void;
+  onReset: () => void;
 }) {
   const [video, setVideo] = useState<VideoSource | null>(null);
   const [ready, setReady] = useState(false);
@@ -701,6 +768,7 @@ function VideoConverter({
   const [exportMessage, setExportMessage] = useState("");
   const [recording, setRecording] = useState(false);
   const [canRecord, setCanRecord] = useState(false);
+  const [exportPreview, setExportPreview] = useState<VideoExportPreview | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
   const outputRef = useRef<HTMLCanvasElement>(null);
   const sampleRef = useRef<HTMLCanvasElement>(null);
@@ -715,9 +783,14 @@ function VideoConverter({
     );
   }, []);
 
+  useEffect(() => () => {
+    if (exportPreview) URL.revokeObjectURL(exportPreview.url);
+  }, [exportPreview]);
+
   const receiveFile = useCallback((file: File) => {
     setError("");
     setExportMessage("");
+    setExportPreview(null);
     if (!file.type.startsWith("video/") && !supportedExtensions.test(file.name)) {
       setError("Choose a local video file such as MP4, WEBM, MOV, M4V, or OGV.");
       return;
@@ -758,7 +831,7 @@ function VideoConverter({
     const sample = sampleRef.current;
     if (!element || !output || !sample || !element.videoWidth || !element.videoHeight) return;
     try {
-      drawAsciiFrame(element, element.videoWidth, element.videoHeight, output, sample, options);
+      drawAsciiFrame(element, element.videoWidth, element.videoHeight, output, sample, options, element.currentTime);
       setError("");
     } catch (renderError) {
       setError(renderError instanceof Error ? renderError.message : "The video frame could not be rendered.");
@@ -766,7 +839,7 @@ function VideoConverter({
   }, [options]);
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || exportPreview) return;
     drawCurrentFrame();
     let animationId = 0;
     let lastFrameTime = 0;
@@ -777,7 +850,7 @@ function VideoConverter({
         lastFrameTime = now;
         try {
           if (element.videoWidth && element.videoHeight && outputRef.current && sampleRef.current) {
-            drawAsciiFrame(element, element.videoWidth, element.videoHeight, outputRef.current, sampleRef.current, options);
+            drawAsciiFrame(element, element.videoWidth, element.videoHeight, outputRef.current, sampleRef.current, options, element.currentTime);
           }
         } catch (renderError) {
           failed = true;
@@ -788,7 +861,7 @@ function VideoConverter({
     };
     animationId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationId);
-  }, [drawCurrentFrame, fps, options, ready]);
+  }, [drawCurrentFrame, exportPreview, fps, options, ready]);
 
   const finishRecording = useCallback(() => {
     const recorder = recorderRef.current;
@@ -831,6 +904,7 @@ function VideoConverter({
       recorder.onstop = () => {
         stream.getTracks().forEach((track) => track.stop());
         setRecording(false);
+        element.pause();
         const type = recorder.mimeType || mimeType || "application/octet-stream";
         const result = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
@@ -843,10 +917,21 @@ function VideoConverter({
           : type.startsWith("video/webm")
             ? "webm"
             : "video";
-        downloadBlob(result, `ascii-studio.${extension}`);
-        setExportMessage(`ASCII animation exported as ${type} (${formatBytes(result.size)}).`);
+        const selectedStyle = videoStyles.find((style) => style.value === options.videoStyle)?.label ?? options.videoStyle;
+        setExportPreview({
+          blob: result,
+          url: URL.createObjectURL(result),
+          type,
+          extension,
+          duration: element.duration,
+          width: canvas.width,
+          height: canvas.height,
+          style: selectedStyle,
+        });
+        setExportMessage("Video preview is ready. Review it before downloading.");
       };
       recorder.start(500);
+      setExportPreview(null);
       setRecording(true);
       setExportMessage("Recording rendered canvas frames. Playback will start from the beginning.");
       element.currentTime = 0;
@@ -863,6 +948,36 @@ function VideoConverter({
   };
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+
+  if (exportPreview) {
+    return (
+      <section className="export-review export-review-page" aria-labelledby="video-export-title">
+        <div className="export-review-heading">
+          <div><span className="eyebrow">GENERATED LOCALLY · PREVIEW FIRST</span><h2 id="video-export-title">Review your ASCII video</h2></div>
+          <button className="button button-outline" type="button" onClick={() => { setExportPreview(null); setExportMessage(""); }}>
+            Back to editor
+          </button>
+        </div>
+        <video src={exportPreview.url} controls playsInline aria-label="Preview the generated ASCII video" />
+        <dl className="export-details">
+          <div><dt>Style</dt><dd>{exportPreview.style}</dd></div>
+          <div><dt>Format</dt><dd>{exportPreview.type}</dd></div>
+          <div><dt>Duration</dt><dd>{formatTime(exportPreview.duration)}</dd></div>
+          <div><dt>Canvas</dt><dd>{exportPreview.width} × {exportPreview.height}</dd></div>
+          <div><dt>File size</dt><dd>{formatBytes(exportPreview.blob.size)}</dd></div>
+        </dl>
+        <p className="export-subcaption">This export contains the ASCII canvas only; audio is not included. It has not been downloaded.</p>
+        <div className="export-review-actions">
+          <button className="button button-outline" type="button" onClick={() => { setExportPreview(null); setExportMessage(""); }}>
+            Cancel preview
+          </button>
+          <button className="button button-primary" type="button" onClick={() => downloadBlob(exportPreview.blob, `ascii-studio.${exportPreview.extension}`)}>
+            <Icon name="download" size={16} /> Download video
+          </button>
+        </div>
+      </section>
+    );
+  }
 
   return (
     <div className="tool-layout">
@@ -881,7 +996,7 @@ function VideoConverter({
                 <span className="file-chip video-chip">VID</span>
                 <div><strong>{video.file.name}</strong><span>{formatBytes(video.file.size)}{ready ? ` · ${duration ? `${Math.round(duration)} sec` : "Live stream"}` : " · Reading video…"}</span></div>
               </div>
-              <button type="button" className="quiet-button" onClick={() => { setVideo(null); setReady(false); setError(""); setExportMessage(""); }}>
+              <button type="button" className="quiet-button" disabled={recording} onClick={() => { setVideo(null); setReady(false); setError(""); setExportMessage(""); }}>
                 Replace file
               </button>
             </div>
@@ -943,14 +1058,14 @@ function VideoConverter({
               <div className="export-progress" role="status">
                 <div><span className="recording-indicator" /> Recording ASCII frames <strong>{Math.round(progress * 100)}%</strong></div>
                 <progress value={progress} max={1} />
-                <button className="text-button" type="button" onClick={finishRecording}>Stop and save current frames</button>
+                <button className="text-button" type="button" onClick={finishRecording}>Stop and review preview</button>
               </div>
             )}
             {error && <p className="notice error-notice" role="alert">{error}</p>}
             {exportMessage && <p className={`notice ${exportMessage.startsWith("Export could") || exportMessage.startsWith("This browser") || exportMessage.startsWith("No video") || exportMessage.startsWith("Wait for") ? "error-notice" : "success-notice"}`} role="status">{exportMessage}</p>}
 
             <div className="download-row video-export-row">
-              <div><span className="export-caption">Capture the rendered animation</span><span className="export-subcaption">Records the ASCII canvas in a browser-supported format. Audio is not included.</span></div>
+              <div><span className="export-caption">Generate an export preview</span><span className="export-subcaption">Records the rendered ASCII canvas in a browser-supported format. Audio is not included; download is a separate step.</span></div>
               <button
                 className={recording ? "button button-outline export-button" : "button button-primary export-button"}
                 type="button"
@@ -958,7 +1073,7 @@ function VideoConverter({
                 onClick={recording ? finishRecording : startExport}
               >
                 <Icon name={recording ? "video" : "download"} size={16} />
-                {recording ? "Stop & save" : canRecord ? "Record ASCII video" : "Recording unavailable"}
+                {recording ? "Stop & preview" : canRecord ? "Generate preview" : "Recording unavailable"}
               </button>
             </div>
           </>
@@ -967,7 +1082,7 @@ function VideoConverter({
         {!video && exportMessage && <p className="notice error-notice" role="status">{exportMessage}</p>}
         <canvas ref={sampleRef} className="offscreen-canvas" aria-hidden="true" />
       </div>
-      <ControlPanel options={options} onChange={onChange} isVideo fps={fps} onFpsChange={setFps} />
+      <ControlPanel options={options} onChange={onChange} onReset={onReset} disabled={recording} isVideo fps={fps} onFpsChange={setFps} />
     </div>
   );
 }
@@ -1014,6 +1129,8 @@ function SiteHeader({
       </button>
       <nav className={menuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
         <a href={`${SITE_BASE}/studio`} onClick={closeMenu}>Studio</a>
+        <a href={`${SITE_BASE}/image`} onClick={closeMenu}>Image</a>
+        <a href={`${SITE_BASE}/video`} onClick={closeMenu}>Video</a>
         <a href={`${SITE_BASE}/how-to-use`} onClick={closeMenu}>How to use</a>
         <a href={`${SITE_BASE}/about`} onClick={closeMenu}>About</a>
         <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
@@ -1037,6 +1154,8 @@ function SiteFooter() {
         <div className="footer-link-group">
           <h2>Explore</h2>
           <a href={`${SITE_BASE}/studio`}>Open studio</a>
+          <a href={`${SITE_BASE}/image`}>Image converter</a>
+          <a href={`${SITE_BASE}/video`}>Video converter</a>
           <a href={`${SITE_BASE}/how-to-use`}>How to use</a>
           <a href={`${SITE_BASE}/about`}>About ASCII Studio</a>
         </div>
@@ -1044,7 +1163,7 @@ function SiteFooter() {
           <h2>Information</h2>
           <a href={`${SITE_BASE}/privacy`}>Privacy policy</a>
           <a href={`${SITE_BASE}/terms`}>Terms of use</a>
-          <a href={`${SITE_BASE}/developer`}>About the developer</a>
+          <a href={`${SITE_BASE}/about`}>About the developer</a>
         </div>
         <div className="footer-link-group">
           <h2>Connect</h2>
@@ -1085,7 +1204,6 @@ function SiteLayout({
 function HomePage() {
   return (
     <section className="hero-section" id="home">
-        <div className="hero-grid" aria-hidden="true" />
         <div className="hero-copy">
           <div className="hero-kicker"><span className="status-pip" /> BROWSER-POWERED MEDIA TOOL</div>
           <h1>TURN YOUR MEDIA<br />INTO <span>ASCII ART</span><b className="hero-period">.</b></h1>
@@ -1095,33 +1213,47 @@ function HomePage() {
           </div>
           <div className="hero-footnote"><Icon name="lock" size={15} /> Your files stay on your device. No uploads. No account.</div>
         </div>
-        <div className="hero-art" aria-hidden="true">
-          <div className="art-orbit orbit-one" /><div className="art-orbit orbit-two" />
-          <div className="art-core"><div className="core-cross" /><div className="core-scan" /><span>LOCAL<br />RENDER</span></div>
-          <span className="art-coordinate coordinate-one">PIXEL → GLYPH</span>
-          <span className="art-coordinate coordinate-two">CANVAS / 2D</span>
-          <span className="art-coordinate coordinate-three">NO CLOUD REQUIRED</span>
-          <span className="art-star star-one">✳</span><span className="art-star star-two">+</span>
-        </div>
-        <div className="hero-bottom">
-          <span>01 — YOUR MEDIA, REIMAGINED</span><a href={`${SITE_BASE}/how-to-use`}>HOW TO USE <span className="down-arrow">→</span></a>
-        </div>
       </section>
   );
 }
 
 function StudioPage() {
-  const [mode, setMode] = useState<StudioMode>("image");
+  return (
+    <article className="content-page section-wrap studio-home">
+      <PageIntro eyebrow="ASCII STUDIO" title="Choose your creative workspace" lead="Convert an image or work frame by frame with a local video. Your files stay on this device." />
+      <div className="studio-choice-grid">
+        <a className="studio-choice-card" href={`${SITE_BASE}/image`}>
+          <span className="eyebrow">01 / STILL MEDIA</span>
+          <div className="step-glyph"><Icon name="image" /></div>
+          <h2>Image to ASCII</h2>
+          <p>Explore character ramps, color treatments, motion reveals, and downloadable artwork.</p>
+          <span className="button button-primary">Open Image Studio <Icon name="arrow" size={15} /></span>
+        </a>
+        <a className="studio-choice-card" href={`${SITE_BASE}/video`}>
+          <span className="eyebrow">02 / MOTION MEDIA</span>
+          <div className="step-glyph"><Icon name="video" /></div>
+          <h2>Video to ASCII</h2>
+          <p>Choose from distinct frame-rendering styles, preview the conversion, then review the export before downloading.</p>
+          <span className="button button-primary">Open Video Studio <Icon name="arrow" size={15} /></span>
+        </a>
+      </div>
+    </article>
+  );
+}
+
+function ConverterPage({ mode }: { mode: StudioMode }) {
   const [options, setOptions] = useState<AsciiOptions>(initialOptions);
+  const [fps, setFps] = useState(12);
   const changeOption = <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => {
     setOptions((current) => ({ ...current, [key]: value }));
   };
+  const title = mode === "image" ? "Image to ASCII" : "Video to ASCII";
 
   return (
-    <section className="studio-section section-wrap">
+    <section className="studio-section section-wrap converter-page">
         <div className="section-heading">
-          <div><span className="eyebrow">THE WORKSPACE</span><h1>Make something <span>textual.</span></h1></div>
-          <p>Every character is calculated from your media’s actual pixels. Tune it until it feels right.</p>
+          <div><span className="eyebrow">{mode === "image" ? "IMAGE WORKSPACE" : "VIDEO WORKSPACE"}</span><h1>{title}<span>.</span></h1></div>
+          <p>{mode === "image" ? "Create still artwork and motion reveals from images on your device." : "Render the actual frames of your video with a style that fits your idea."}</p>
         </div>
         <div className="studio-shell">
           <div className="studio-topbar">
@@ -1129,14 +1261,18 @@ function StudioPage() {
             <div className="studio-path"><span>ASCII STUDIO</span><b>/</b> {mode === "image" ? "IMAGE_RENDER" : "VIDEO_RENDER"}</div>
             <span className="local-badge"><i /> LOCAL</span>
           </div>
-          <div className="mode-tabs" role="tablist" aria-label="Converter type">
-            <button type="button" role="tab" aria-selected={mode === "image"} className={mode === "image" ? "mode-tab active" : "mode-tab"} onClick={() => setMode("image")}><Icon name="image" size={17} /> Image converter</button>
-            <button type="button" role="tab" aria-selected={mode === "video"} className={mode === "video" ? "mode-tab active" : "mode-tab"} onClick={() => setMode("video")}><Icon name="video" size={17} /> Video converter <span className="beta-tag">LIVE</span></button>
-          </div>
-          <div className="studio-content" role="tabpanel" aria-label={mode === "image" ? "Image converter workspace" : "Video converter workspace"}>
+          <nav className="mode-tabs" aria-label="Converter type">
+            <a href={`${SITE_BASE}/image`} className={mode === "image" ? "mode-tab active" : "mode-tab"} aria-current={mode === "image" ? "page" : undefined}><Icon name="image" size={17} /> Image converter</a>
+            <a href={`${SITE_BASE}/video`} className={mode === "video" ? "mode-tab active" : "mode-tab"} aria-current={mode === "video" ? "page" : undefined}><Icon name="video" size={17} /> Video converter</a>
+          </nav>
+          <div className="studio-content" aria-label={`${title} workspace`}>
             {mode === "image"
-              ? <ImageConverter options={options} onChange={changeOption} />
-              : <VideoConverter options={options} onChange={changeOption} />}
+              ? <ImageConverter options={options} onChange={changeOption} onReset={() => setOptions(initialOptions)} />
+              : <VideoConverter
+                options={options}
+                onChange={changeOption}
+                onReset={() => { setOptions(initialOptions); setFps(12); }}
+              />}
           </div>
           <div className="studio-footbar"><span><span className="terminal-prompt">›</span> Ready for local media input</span><span>PROCESSING: CLIENT-SIDE ONLY</span></div>
         </div>
@@ -1155,36 +1291,109 @@ function PageIntro({ eyebrow, title, lead }: { eyebrow: string; title: string; l
 }
 
 function HowToUsePage() {
+  const imageSteps = [
+    ["Open Image Studio", "Choose Image in the navigation or use the Image to ASCII card on the Studio page.", "Navigation → Image"],
+    ["Upload an image", "Choose browse files in the upload area. JPG, JPEG, PNG, and WEBP are accepted up to 50 MB.", "Image Studio → Media input"],
+    ["Drag and drop", "You can also drop an image file anywhere inside the dashed upload zone. Replace file loads another image.", "Dashed upload area"],
+    ["Choose a rendering look", "Select a character set (Standard, Block shades, Minimal, Dense detail, or Custom) and a color treatment.", "Settings panel → Character set"],
+    ["Adjust brightness and contrast", "Use the Brightness and Contrast sliders to recover shadows or clarify details. Character density changes the number of columns.", "Settings panel → Sliders"],
+    ["Customize characters and colors", "Choose Custom symbols and enter a ramp from dark to bright. Set text and background colors or invert and flip the image.", "Settings panel → Custom symbols"],
+    ["Preview the artwork", "The original and ASCII result appear side by side. Pick falling, wave, circular, or snowfall motion and replay it.", "Preview → Motion controls"],
+    ["Export after review", "Download a still image as PNG or its characters as TXT. For a motion export, generate and review the video before choosing Download animation.", "Preview → Export controls"],
+  ];
+  const videoSteps = [
+    ["Open Video Studio", "Choose Video in navigation or open it from the Studio page.", "Navigation → Video"],
+    ["Upload a video", "Browse or drag a local video into the upload area. Common browser-playable MP4, WEBM, MOV, M4V, and OGV files are accepted up to 500 MB.", "Video Studio → Media input"],
+    ["Play and pause", "Use the native controls under Original video. Seek with the timeline beneath the two previews.", "Original video controls"],
+    ["Choose a real frame style", "Select Classic, Dense, Minimal, Terminal, Matrix, Amber, Cyberpunk, Color, Negative, Contrast, Braille, Blocks, Binary, Edge, Dither, Animated, Gradient, or Custom.", "Settings panel → ASCII video style"],
+    ["Set frame rate and quality", "Render rate controls frames sampled per second. Character density and font size control output size; lower them for smoother playback on slower devices.", "Settings panel → Sliders"],
+    ["Preview live output", "Play the source to see its frames rendered in the adjacent ASCII canvas. Style, color, brightness, and contrast changes update the preview.", "Live ASCII video"],
+    ["Generate an export preview", "Choose Generate ASCII video. The source plays from the beginning while the canvas is recorded; wait for playback to finish or stop early.", "Below the timeline → Generate"],
+    ["Review, then download", "Inspect the generated video, style, format, duration, dimensions, and size. Download is a separate, explicit action; Back to editor lets you revise and generate again.", "Export review screen"],
+  ];
+  const extraSteps = [
+    ["Presets and styles", "Character-set choices and the video style library act as quick presets. Select Custom characters to enter your own dark-to-bright ramp."],
+    ["Reset settings", "Use Reset at the top of the settings panel to return controls to their initial values."],
+    ["Export formats", "Still artwork can be saved as PNG or TXT. Video recording uses a format supported by the browser’s MediaRecorder, usually WebM or MP4."],
+    ["Troubleshooting", "If a video will not decode, try H.264 MP4 or VP8/VP9 WebM. If rendering stutters, reduce character columns or render FPS. Files remain on your device."],
+  ];
+
   return (
     <article className="content-page section-wrap">
-      <PageIntro eyebrow="QUICK START" title="How to use ASCII Studio" lead="A practical walkthrough of the workspace, controls, animation preview, and export options." />
-      <section className="guide-grid" aria-label="Steps to use ASCII Studio">
-        <article className="guide-card"><span className="step-index">01</span><div className="step-glyph">▧</div><h2>Choose a converter</h2><p>Open the Studio section and select <strong>Image converter</strong> or <strong>Video converter</strong> from the tabs above the workspace.</p></article>
-        <article className="guide-card"><span className="step-index">02</span><div className="step-glyph">↑</div><h2>Add local media</h2><p>Drop a supported file on the upload area or choose <strong>browse files</strong>. Images can be JPG, JPEG, PNG, or WEBP; videos use a format your browser can play.</p></article>
-        <article className="guide-card"><span className="step-index">03</span><div className="step-glyph">⚙</div><h2>Tune the render</h2><p>Use the settings panel to change character density, font size, brightness, contrast, character ramp, colors, inversion, and horizontal flip. Changes render immediately.</p></article>
-        <article className="guide-card"><span className="step-index">04</span><div className="step-glyph">↯</div><h2>Preview motion</h2><p>For an image, choose falling characters, wave reveal, a circular reveal, or pixel snowfall, adjust the speed, and replay. Video renders as it plays; its frame rate can be adjusted.</p></article>
-        <article className="guide-card"><span className="step-index">05</span><div className="step-glyph">↓</div><h2>Export your work</h2><p>Save still images as PNG or download the character output as TXT. Export an image reveal as a short video when supported. For video, play the clip and select <strong>Record ASCII video</strong> to save the rendered canvas.</p></article>
-        <article className="guide-card"><span className="step-index">06</span><div className="step-glyph">↺</div><h2>Start over safely</h2><p>Choose <strong>Replace file</strong> to load another item. Temporary preview URLs are released when media is replaced or the page is left.</p></article>
+      <PageIntro eyebrow="VISUAL USER GUIDE" title="From upload to export" lead="Use the real workspace screenshots and step-by-step walkthroughs to find each control." />
+      <section className="guide-landmarks" aria-label="Studio interface landmarks">
+        <article><span>01</span><h2>Media input</h2><p>Browse files or drop them into the outlined upload zone.</p></article>
+        <article><span>02</span><h2>Settings panel</h2><p>Choose character/video style, adjust colors, tone, density, and frame rate.</p></article>
+        <article><span>03</span><h2>Live preview</h2><p>Compare the original with the canvas output while you tune settings.</p></article>
+        <article><span>04</span><h2>Export review</h2><p>Generated motion appears in a player before any download happens.</p></article>
       </section>
-      <section className="guide-note">
-        <h2>Where is everything?</h2>
-        <p>The original file and ASCII result sit side by side in the preview. Rendering controls are in the panel alongside the preview; animation controls appear under the image preview. Video controls and the timeline stay below the video previews.</p>
-        <a className="button button-primary" href={`${SITE_BASE}/studio`}>Open the studio <Icon name="arrow" size={15} /></a>
+      <section className="guide-section" aria-label="Studio screenshots">
+        <div className="guide-screenshots">
+          <figure className="guide-screenshot">
+            <img src={`${SITE_BASE}/guide-image-workspace.png`} alt="Image Studio with an uploaded image, ASCII preview, motion controls, and render settings." />
+            <figcaption>Image Studio — upload, tune, preview motion, and export.</figcaption>
+          </figure>
+          <figure className="guide-screenshot">
+            <img src={`${SITE_BASE}/guide-video-workspace.png`} alt="Video Studio with the upload area, live preview space, and video rendering settings." />
+            <figcaption>Video Studio — choose a frame style and render settings before uploading a video.</figcaption>
+          </figure>
+        </div>
       </section>
+      <GuideSteps title="Image to ASCII" steps={imageSteps} />
+      <GuideSteps title="Video to ASCII" steps={videoSteps} />
+      <section className="guide-section">
+        <h2>Presets, exports, and troubleshooting</h2>
+        <div className="guide-extra-grid">
+          {extraSteps.map(([title, detail], index) => (
+            <article className="guide-extra-card" key={title}>
+              <span className="guide-step-number">{String(index + 1).padStart(2, "0")}</span>
+              <h3>{title}</h3>
+              <p>{detail}</p>
+            </article>
+          ))}
+        </div>
+      </section>
+      <div className="guide-actions">
+        <a className="button button-primary" href={`${SITE_BASE}/image`}>Open Image Studio <Icon name="arrow" size={15} /></a>
+        <a className="button button-outline" href={`${SITE_BASE}/video`}>Open Video Studio <Icon name="arrow" size={15} /></a>
+      </div>
     </article>
+  );
+}
+
+function GuideSteps({ title, steps }: { title: string; steps: string[][] }) {
+  return (
+    <section className="guide-section">
+      <h2>{title}</h2>
+      <ol className="guide-steps">
+        {steps.map(([stepTitle, detail, location], index) => (
+          <li className="guide-step" key={stepTitle}>
+            <span className="guide-step-number">{String(index + 1).padStart(2, "0")}</span>
+            <div><h3>{stepTitle}</h3><p>{detail}</p></div>
+            <span className="guide-location">{location}</span>
+          </li>
+        ))}
+      </ol>
+    </section>
   );
 }
 
 function AboutPage() {
   return (
     <article className="content-page section-wrap">
-      <PageIntro eyebrow="ABOUT THE PROJECT" title="A small tool for seeing pixels differently" lead="ASCII Studio turns familiar images and videos into character-based artwork without sending your files to a server." />
-      <div className="prose-panel">
-        <section><h2>What it does</h2><p>ASCII Studio samples media pixels in the browser, maps brightness to a character set, and draws a text-based interpretation on a canvas. You can refine the density, contrast, colors, and character ramp, then save an image or text result.</p></section>
-        <section><h2>Built around local processing</h2><p>Your selected media is decoded and rendered on your device. There is no account, upload workflow, or backend conversion service. Video previews and animation captures rely on browser APIs and the codecs your browser supports.</p></section>
-        <section><h2>Made for experimentation</h2><p>Try different character sets, color treatments, brightness, contrast, and motion styles. There is no single correct output—the controls are there to help you create something that feels like yours.</p></section>
-        <a className="text-link" href={`${SITE_BASE}/developer`}>Meet the developer <Icon name="arrow" size={15} /></a>
-      </div>
+      <PageIntro eyebrow="ABOUT THE DEVELOPER" title="Made with curiosity" lead="ASCII Studio is an independent creative tool by Hazim Bashir Faqeer, an Android developer and software creator." />
+      <section className="developer-profile">
+        <div className="developer-avatar" aria-hidden="true"><img src={`${SITE_BASE}/favicon.svg`} alt="" /></div>
+        <div>
+          <h2>Hazim Bashir Faqeer</h2>
+          <p>Android Developer &amp; Software Creator</p>
+          <div className="developer-links">
+            <a href="https://github.com/officialhazim42" target="_blank" rel="noreferrer">GitHub <Icon name="arrow" size={14} /></a>
+            <a href="https://haxim.vercel.app/" target="_blank" rel="noreferrer">Portfolio <Icon name="arrow" size={14} /></a>
+            <a href="mailto:hazimbashir.dev@gmail.com">Email <Icon name="arrow" size={14} /></a>
+          </div>
+        </div>
+      </section>
     </article>
   );
 }
@@ -1252,6 +1461,8 @@ function NotFoundPage() {
 const pageTitles: Record<string, string> = {
   "/": "ASCII Studio — Image & Video to ASCII Converter",
   "/studio": "Studio — ASCII Studio",
+  "/image": "Image Studio — ASCII Studio",
+  "/video": "Video Studio — ASCII Studio",
   "/how-to-use": "How to Use — ASCII Studio",
   "/about": "About — ASCII Studio",
   "/privacy": "Privacy Policy — ASCII Studio",
@@ -1308,6 +1519,12 @@ function App() {
       break;
     case "/studio":
       page = <StudioPage />;
+      break;
+    case "/image":
+      page = <ConverterPage mode="image" />;
+      break;
+    case "/video":
+      page = <ConverterPage mode="video" />;
       break;
     case "/how-to-use":
       page = <HowToUsePage />;

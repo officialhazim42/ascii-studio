@@ -15,7 +15,8 @@ import {
 } from "./ascii";
 
 type StudioMode = "image" | "video";
-type AnimationStyle = "still" | "fall" | "wave";
+type AnimationStyle = "still" | "fall" | "wave" | "circle" | "snow";
+type Theme = "dark" | "light";
 const SITE_BASE = "/ascii-studio";
 type ImageSource = { file: File; url: string };
 type VideoSource = { file: File; url: string };
@@ -446,18 +447,55 @@ function ImageConverter({
       context.fillStyle = options.background;
       context.fillRect(0, 0, target.width, target.height);
 
-      for (let row = 0; row < rows; row += 1) {
-        const stagger = animationStyle === "fall"
-          ? (row / Math.max(1, rows - 1)) * duration * 0.55
-          : ((Math.sin((row / rows) * Math.PI * 4) + 1) / 2) * duration * 0.4;
-        const progress = Math.max(0, Math.min(1, (elapsed - stagger) / (duration * 0.45)));
-        if (progress === 0) continue;
+      if (animationStyle === "circle") {
+        const progress = elapsed / duration;
+        context.save();
+        context.beginPath();
+        context.arc(
+          target.width / 2,
+          target.height / 2,
+          Math.hypot(target.width, target.height) * progress,
+          0,
+          Math.PI * 2,
+        );
+        context.clip();
+        context.drawImage(source, 0, 0);
+        context.restore();
+      } else if (animationStyle === "snow") {
+        const cellWidth = options.fontSize * 0.62;
+        const blockWidth = cellWidth * 3;
+        const blockHeight = lineHeight * 2;
+        const columns = Math.ceil(source.width / blockWidth);
+        const blockRows = Math.ceil(source.height / blockHeight);
+        for (let row = 0; row < blockRows; row += 1) {
+          for (let column = 0; column < columns; column += 1) {
+            const left = column * blockWidth;
+            const top = row * blockHeight;
+            const width = Math.min(blockWidth, source.width - left);
+            const height = Math.min(blockHeight, source.height - top);
+            const seed = Math.abs(Math.sin((row * columns + column + 1) * 12.9898) * 43758.5453) % 1;
+            const delay = seed * duration * 0.58;
+            const progress = Math.max(0, Math.min(1, (elapsed - delay) / (duration * 0.4)));
+            if (progress === 0) continue;
+            const offset = (1 - progress) * (target.height + top);
+            context.globalAlpha = 0.35 + progress * 0.65;
+            context.drawImage(source, left, top, width, height, left, top - offset, width, height);
+          }
+        }
+      } else {
+        for (let row = 0; row < rows; row += 1) {
+          const stagger = animationStyle === "fall"
+            ? (row / Math.max(1, rows - 1)) * duration * 0.55
+            : ((Math.sin((row / rows) * Math.PI * 4) + 1) / 2) * duration * 0.4;
+          const progress = Math.max(0, Math.min(1, (elapsed - stagger) / (duration * 0.45)));
+          if (progress === 0) continue;
 
-        const top = row * lineHeight;
-        const height = Math.min(lineHeight + 1, source.height - top);
-        const offset = (1 - progress) * lineHeight * 1.6;
-        context.globalAlpha = progress;
-        context.drawImage(source, 0, top, source.width, height, 0, top - offset, source.width, height);
+          const top = row * lineHeight;
+          const height = Math.min(lineHeight + 1, source.height - top);
+          const offset = (1 - progress) * lineHeight * 1.6;
+          context.globalAlpha = progress;
+          context.drawImage(source, 0, top, source.width, height, 0, top - offset, source.width, height);
+        }
       }
       context.globalAlpha = 1;
 
@@ -604,6 +642,8 @@ function ImageConverter({
                   <option value="still">Still image</option>
                   <option value="fall">Falling characters</option>
                   <option value="wave">Wave reveal</option>
+                  <option value="circle">Circular reveal</option>
+                  <option value="snow">Pixel snowfall</option>
                 </select>
               </label>
               <RangeControl label="Animation speed" value={animationSpeed} min={0.5} max={2} step={0.25} suffix="×" disabled={recordingAnimation} onChange={setAnimationSpeed} />
@@ -948,7 +988,15 @@ function Brand({ footer = false }: { footer?: boolean }) {
   );
 }
 
-function SiteHeader() {
+function SiteHeader({
+  theme,
+  onToggleTheme,
+  themeNotice,
+}: {
+  theme: Theme;
+  onToggleTheme: () => void;
+  themeNotice: string;
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const closeMenu = () => setMenuOpen(false);
 
@@ -965,12 +1013,15 @@ function SiteHeader() {
         <Icon name="menu" />
       </button>
       <nav className={menuOpen ? "main-nav nav-open" : "main-nav"} aria-label="Main navigation">
-        <a href={`${SITE_BASE}/#studio`} onClick={closeMenu}>Studio</a>
+        <a href={`${SITE_BASE}/studio`} onClick={closeMenu}>Studio</a>
         <a href={`${SITE_BASE}/how-to-use`} onClick={closeMenu}>How to use</a>
-        <a href={`${SITE_BASE}/animations`} onClick={closeMenu}>Animations</a>
         <a href={`${SITE_BASE}/about`} onClick={closeMenu}>About</a>
-        <a className="header-cta" href={`${SITE_BASE}/#studio`} onClick={closeMenu}>Open studio <Icon name="arrow" size={15} /></a>
+        <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
+          <span aria-hidden="true">{theme === "dark" ? "☼" : "◐"}</span> {theme === "dark" ? "Light" : "Dark"}
+        </button>
+        <a className="header-cta" href={`${SITE_BASE}/studio`} onClick={closeMenu}>Open studio <Icon name="arrow" size={15} /></a>
       </nav>
+      {themeNotice && <span className="theme-notice" role="status">{themeNotice}</span>}
     </header>
   );
 }
@@ -985,9 +1036,8 @@ function SiteFooter() {
         </div>
         <div className="footer-link-group">
           <h2>Explore</h2>
-          <a href={`${SITE_BASE}/#studio`}>Open studio</a>
+          <a href={`${SITE_BASE}/studio`}>Open studio</a>
           <a href={`${SITE_BASE}/how-to-use`}>How to use</a>
-          <a href={`${SITE_BASE}/animations`}>Animations</a>
           <a href={`${SITE_BASE}/about`}>About ASCII Studio</a>
         </div>
         <div className="footer-link-group">
@@ -1012,10 +1062,20 @@ function SiteFooter() {
   );
 }
 
-function SiteLayout({ children }: { children: ReactNode }) {
+function SiteLayout({
+  children,
+  theme,
+  onToggleTheme,
+  themeNotice,
+}: {
+  children: ReactNode;
+  theme: Theme;
+  onToggleTheme: () => void;
+  themeNotice: string;
+}) {
   return (
     <>
-      <SiteHeader />
+      <SiteHeader theme={theme} onToggleTheme={onToggleTheme} themeNotice={themeNotice} />
       <main>{children}</main>
       <SiteFooter />
     </>
@@ -1023,29 +1083,15 @@ function SiteLayout({ children }: { children: ReactNode }) {
 }
 
 function HomePage() {
-  const [mode, setMode] = useState<StudioMode>("image");
-  const [options, setOptions] = useState<AsciiOptions>(initialOptions);
-
-  const changeOption = <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => {
-    setOptions((current) => ({ ...current, [key]: value }));
-  };
-
-  const openStudio = (nextMode: StudioMode) => {
-    setMode(nextMode);
-    document.getElementById("studio")?.scrollIntoView({ behavior: "smooth", block: "start" });
-  };
-
   return (
-    <>
-      <section className="hero-section" id="home">
+    <section className="hero-section" id="home">
         <div className="hero-grid" aria-hidden="true" />
         <div className="hero-copy">
           <div className="hero-kicker"><span className="status-pip" /> BROWSER-POWERED MEDIA TOOL</div>
           <h1>TURN YOUR MEDIA<br />INTO <span>ASCII ART</span><b className="hero-period">.</b></h1>
           <p className="hero-subtitle">Transform images and videos into stunning text-based visual experiences.</p>
           <div className="hero-actions">
-            <button className="button button-primary hero-button" type="button" onClick={() => openStudio("image")}><Icon name="image" /> Image converter <Icon name="arrow" size={16} /></button>
-            <button className="button button-ghost hero-button" type="button" onClick={() => openStudio("video")}><Icon name="video" /> Video converter <Icon name="arrow" size={16} /></button>
+            <a className="button button-primary hero-button" href={`${SITE_BASE}/studio`}><Icon name="spark" /> Open the studio <Icon name="arrow" size={16} /></a>
           </div>
           <div className="hero-footnote"><Icon name="lock" size={15} /> Your files stay on your device. No uploads. No account.</div>
         </div>
@@ -1061,10 +1107,20 @@ function HomePage() {
           <span>01 — YOUR MEDIA, REIMAGINED</span><a href={`${SITE_BASE}/how-to-use`}>HOW TO USE <span className="down-arrow">→</span></a>
         </div>
       </section>
+  );
+}
 
-      <section className="studio-section section-wrap" id="studio">
+function StudioPage() {
+  const [mode, setMode] = useState<StudioMode>("image");
+  const [options, setOptions] = useState<AsciiOptions>(initialOptions);
+  const changeOption = <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => {
+    setOptions((current) => ({ ...current, [key]: value }));
+  };
+
+  return (
+    <section className="studio-section section-wrap">
         <div className="section-heading">
-          <div><span className="eyebrow">THE WORKSPACE</span><h2>Make something <span>textual.</span></h2></div>
+          <div><span className="eyebrow">THE WORKSPACE</span><h1>Make something <span>textual.</span></h1></div>
           <p>Every character is calculated from your media’s actual pixels. Tune it until it feels right.</p>
         </div>
         <div className="studio-shell">
@@ -1085,38 +1141,6 @@ function HomePage() {
           <div className="studio-footbar"><span><span className="terminal-prompt">›</span> Ready for local media input</span><span>PROCESSING: CLIENT-SIDE ONLY</span></div>
         </div>
       </section>
-
-      <section className="home-links section-wrap">
-        <div className="section-heading">
-          <div><span className="eyebrow">START HERE</span><h2>A creative tool, <span>clearly explained.</span></h2></div>
-          <a className="text-link" href={`${SITE_BASE}/how-to-use`}>Read the quick guide <Icon name="arrow" size={15} /></a>
-        </div>
-        <div className="home-link-grid">
-          <a className="home-link-card" href={`${SITE_BASE}/how-to-use`}><span className="step-index">01</span><div className="step-glyph">?</div><h3>How to use</h3><p>Follow the complete walkthrough, from choosing a file to exporting your result.</p><span className="step-meta">OPEN THE GUIDE →</span></a>
-          <a className="home-link-card" href={`${SITE_BASE}/animations`}><span className="step-index">02</span><div className="step-glyph">↯</div><h3>Explore animations</h3><p>Preview falling-character and wave effects, then tune the speed to your taste.</p><span className="step-meta">SEE MOTION OPTIONS →</span></a>
-          <a className="home-link-card" href={`${SITE_BASE}/about`}><span className="step-index">03</span><div className="step-glyph">A</div><h3>About the project</h3><p>Learn why ASCII Studio is built to keep media processing in your browser.</p><span className="step-meta">ABOUT ASCII STUDIO →</span></a>
-        </div>
-      </section>
-        <section className="qr-section section-wrap" aria-labelledby="qr-title">
-          <div className="qr-copy">
-            <span className="eyebrow">SHARE ASCII STUDIO</span>
-            <h2 id="qr-title">Take it with you<span>.</span></h2>
-            <p>Scan the QR code to open ASCII Studio on your phone or another device.</p>
-            <a className="qr-direct-link" href="https://officialhazim42.github.io/ascii-studio/" target="_blank" rel="noreferrer">
-              Open the live website <Icon name="arrow" size={15} />
-            </a>
-          </div>
-          <a
-            className="qr-code-link"
-            href="https://officialhazim42.github.io/ascii-studio/"
-            target="_blank"
-            rel="noreferrer"
-            aria-label="Open ASCII Studio live website"
-          >
-            <img src={`${SITE_BASE}/site-qr.png`} alt="Scan to open ASCII Studio live website" />
-          </a>
-        </section>
-    </>
   );
 }
 
@@ -1138,47 +1162,14 @@ function HowToUsePage() {
         <article className="guide-card"><span className="step-index">01</span><div className="step-glyph">▧</div><h2>Choose a converter</h2><p>Open the Studio section and select <strong>Image converter</strong> or <strong>Video converter</strong> from the tabs above the workspace.</p></article>
         <article className="guide-card"><span className="step-index">02</span><div className="step-glyph">↑</div><h2>Add local media</h2><p>Drop a supported file on the upload area or choose <strong>browse files</strong>. Images can be JPG, JPEG, PNG, or WEBP; videos use a format your browser can play.</p></article>
         <article className="guide-card"><span className="step-index">03</span><div className="step-glyph">⚙</div><h2>Tune the render</h2><p>Use the settings panel to change character density, font size, brightness, contrast, character ramp, colors, inversion, and horizontal flip. Changes render immediately.</p></article>
-        <article className="guide-card"><span className="step-index">04</span><div className="step-glyph">↯</div><h2>Preview motion</h2><p>For an image, choose <strong>Falling characters</strong> or <strong>Wave reveal</strong>, adjust animation speed, and replay the reveal. Video renders as it plays; its frame rate can be adjusted.</p></article>
+        <article className="guide-card"><span className="step-index">04</span><div className="step-glyph">↯</div><h2>Preview motion</h2><p>For an image, choose falling characters, wave reveal, a circular reveal, or pixel snowfall, adjust the speed, and replay. Video renders as it plays; its frame rate can be adjusted.</p></article>
         <article className="guide-card"><span className="step-index">05</span><div className="step-glyph">↓</div><h2>Export your work</h2><p>Save still images as PNG or download the character output as TXT. Export an image reveal as a short video when supported. For video, play the clip and select <strong>Record ASCII video</strong> to save the rendered canvas.</p></article>
         <article className="guide-card"><span className="step-index">06</span><div className="step-glyph">↺</div><h2>Start over safely</h2><p>Choose <strong>Replace file</strong> to load another item. Temporary preview URLs are released when media is replaced or the page is left.</p></article>
       </section>
       <section className="guide-note">
         <h2>Where is everything?</h2>
         <p>The original file and ASCII result sit side by side in the preview. Rendering controls are in the panel alongside the preview; animation controls appear under the image preview. Video controls and the timeline stay below the video previews.</p>
-        <a className="button button-primary" href={`${SITE_BASE}/#studio`}>Open the studio <Icon name="arrow" size={15} /></a>
-      </section>
-    </article>
-  );
-}
-
-function AnimationsPage() {
-  return (
-    <article className="content-page section-wrap">
-      <PageIntro eyebrow="MOTION STUDIO" title="Give your ASCII art a little motion" lead="Turn a still image into a moving character reveal, or render an entire video frame by frame." />
-      <section className="animation-options">
-        <article className="animation-card">
-          <span className="animation-mark">01 / IMAGE</span>
-          <h2>Falling characters</h2>
-          <p>Rows of glyphs fall into place from above, building the final image from top to bottom. Change the animation speed or replay after adjusting your image.</p>
-          <span className="motion-demo motion-demo-fall" aria-hidden="true">#@%*+=-:.<br /> @%*+=-:.<br />  %*+=-:.</span>
-        </article>
-        <article className="animation-card">
-          <span className="animation-mark">02 / IMAGE</span>
-          <h2>Wave reveal</h2>
-          <p>A moving wave sweeps through the rows as the image appears. Switch between the two motion styles below the image preview.</p>
-          <span className="motion-demo motion-demo-wave" aria-hidden="true">~ ~ ~ ~ ~<br /> ~ ~ ~ ~ ~<br />~ ~ ~ ~ ~</span>
-        </article>
-        <article className="animation-card">
-          <span className="animation-mark">03 / VIDEO</span>
-          <h2>Live ASCII video</h2>
-          <p>Play a local video to convert its frames in real time. Tune the frame rate, seek the timeline, and record the rendered canvas in a browser-supported format.</p>
-          <span className="motion-demo motion-demo-live" aria-hidden="true">LIVE / 12 FPS</span>
-        </article>
-      </section>
-      <section className="guide-note">
-        <h2>Make it your own</h2>
-        <p>Animation speed is independent from your image’s character density and color settings. Video rendering includes its own frame-rate control. All previews are generated locally in your browser.</p>
-        <a className="button button-primary" href={`${SITE_BASE}/#studio`}>Try the animation controls <Icon name="arrow" size={15} /></a>
+        <a className="button button-primary" href={`${SITE_BASE}/studio`}>Open the studio <Icon name="arrow" size={15} /></a>
       </section>
     </article>
   );
@@ -1206,7 +1197,7 @@ function PrivacyPage() {
         <p className="policy-updated">Last updated: December 24, 2026</p>
         <section><h2>Media you select</h2><p>Image and video files you choose are processed in your browser using local browser APIs. The application does not upload those files to an ASCII Studio server or save them to an account. Temporary object URLs used for previews are revoked when you replace the file or leave the page.</p></section>
         <section><h2>Information handled by the site</h2><p>The app does not ask you to create an account and does not include analytics, advertising, or tracking scripts. The site is hosted by GitHub Pages; its infrastructure may process basic connection information to deliver the website, subject to GitHub’s own policies.</p></section>
-        <section><h2>Cookies and local storage</h2><p>ASCII Studio does not set application cookies or persist your media or settings in local storage. Your browser may keep ordinary cached website files to make future visits faster.</p></section>
+        <section><h2>Cookies and local storage</h2><p>ASCII Studio does not set application cookies or persist your media or converter settings. Your light or dark theme preference is saved in your browser’s local storage; you can clear it through your browser settings. Your browser may also keep ordinary cached website files to make future visits faster.</p></section>
         <section><h2>External links</h2><p>Links to GitHub, the developer’s portfolio, and email open services outside this app. Their privacy practices are governed by those services, not by ASCII Studio.</p></section>
         <section><h2>Contact</h2><p>For questions about this policy, contact <a href="mailto:hazimbashir.dev@gmail.com">the developer by email</a>.</p></section>
       </div>
@@ -1260,8 +1251,8 @@ function NotFoundPage() {
 
 const pageTitles: Record<string, string> = {
   "/": "ASCII Studio — Image & Video to ASCII Converter",
+  "/studio": "Studio — ASCII Studio",
   "/how-to-use": "How to Use — ASCII Studio",
-  "/animations": "Animations — ASCII Studio",
   "/about": "About — ASCII Studio",
   "/privacy": "Privacy Policy — ASCII Studio",
   "/developer": "About the Developer — ASCII Studio",
@@ -1269,6 +1260,9 @@ const pageTitles: Record<string, string> = {
 };
 
 function App() {
+  const [theme, setTheme] = useState<Theme>("dark");
+  const [themeReady, setThemeReady] = useState(false);
+  const [themeNotice, setThemeNotice] = useState("");
   const pathname = window.location.pathname;
   const resolvedPath = pathname === SITE_BASE
     ? "/"
@@ -1279,19 +1273,44 @@ function App() {
   const title = pageTitles[route] ?? "Page Not Found — ASCII Studio";
 
   useEffect(() => {
+    try {
+      const savedTheme = window.localStorage.getItem("ascii-studio-theme");
+      if (savedTheme === "light" || savedTheme === "dark") setTheme(savedTheme);
+    } catch {
+      setThemeNotice("Theme preference could not be read from this browser.");
+    }
+    setThemeReady(true);
+  }, []);
+
+  useEffect(() => {
+    if (!themeReady) return;
+    document.documentElement.dataset.theme = theme;
+    try {
+      window.localStorage.setItem("ascii-studio-theme", theme);
+    } catch {
+      setThemeNotice("Theme changed, but this browser could not save the preference.");
+    }
+  }, [theme, themeReady]);
+
+  useEffect(() => {
     document.title = title;
   }, [title]);
+
+  const toggleTheme = () => {
+    setThemeNotice("");
+    setTheme((current) => current === "dark" ? "light" : "dark");
+  };
 
   let page: ReactNode;
   switch (route) {
     case "/":
       page = <HomePage />;
       break;
+    case "/studio":
+      page = <StudioPage />;
+      break;
     case "/how-to-use":
       page = <HowToUsePage />;
-      break;
-    case "/animations":
-      page = <AnimationsPage />;
       break;
     case "/about":
       page = <AboutPage />;
@@ -1309,7 +1328,7 @@ function App() {
       page = <NotFoundPage />;
   }
 
-  return <SiteLayout>{page}</SiteLayout>;
+  return <SiteLayout theme={theme} onToggleTheme={toggleTheme} themeNotice={themeNotice}>{page}</SiteLayout>;
 }
 
 export default App;

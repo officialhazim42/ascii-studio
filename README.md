@@ -11,12 +11,13 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Live image adjustments for character columns, font size, brightness, contrast, tone inversion, and horizontal flipping.
 - Monochrome, full-color, green-terminal, and custom text-color rendering, plus a configurable background.
 - Side-by-side original and ASCII previews.
-- Falling-character and wave-reveal animations for still images, with adjustable playback speed.
+- Falling-character, wave, circular-reveal, and pixel-snowfall animations for still images, with adjustable playback speed and animation export.
 - Export image artwork as PNG or plain-text ASCII, or record a motion preview when the browser supports canvas recording.
 - Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
 - Adjust video character density, color treatment, font size, brightness, contrast, and rendering rate.
 - Record the rendered ASCII canvas to WebM or MP4 when the browser's `MediaRecorder` reports that format as supported.
-- Separate How to Use, Animations, About, Privacy Policy, About the Developer, and Terms of Use pages.
+- Dedicated Home, Studio, How to Use, About, Privacy Policy, About the Developer, and Terms of Use pages.
+- A persistent dark/light theme toggle.
 - Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
 
 ## Requirements
@@ -48,12 +49,12 @@ npm run preview
 
 1. Select **Image converter** or **Video converter** in the Studio.
 2. Drop a supported local file into the upload area or browse to select it.
-3. Tune the render settings, or open the image motion controls to choose **Falling characters**, **Wave reveal**, or a still preview and set the speed.
+3. Tune the render settings, or open the image motion controls to choose **Falling characters**, **Wave reveal**, **Circular reveal**, **Pixel snowfall**, or a still preview and set the speed.
 4. Download the image as PNG or TXT. For an animated image, choose **Export animation** to record one reveal as a browser-supported video. For a video, choose **Record ASCII video**; the browser records the rendered canvas while playback runs.
 
 The video export contains the ASCII canvas only, with no audio. Export is shown only when the browser exposes canvas capture and MediaRecorder; the available recording format is selected from the formats reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
 
-The **How to Use** page explains the workspace and settings, and the **Animations** page describes the available motion previews.
+The **How to Use** page explains the workspace and settings. The **Studio** page contains the image and video converters, including image motion previews and exports.
 
 ## Project layout
 

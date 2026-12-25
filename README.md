@@ -15,8 +15,11 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Export still image artwork as PNG or plain-text ASCII. Generated image animations can be previewed before downloading.
 - Dedicated Home, Studio, Image, Video, How to Use, About the Developer, Privacy Policy, and Terms of Use pages.
 - Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
+- Preview local videos in a loop, or use a browser-permitted webcam as a live ASCII source.
+- Generate and export animated cosmic-eye and cyan/crimson dual-eye visuals without uploading a source file.
 - Eighteen video styles: classic, dense, minimal, terminal, Matrix, amber, cyberpunk, color, negative, high-contrast, Braille, blocks, binary, edge detection, Floyd–Steinberg dithering, animated characters, animated gradient, and custom characters.
 - Adjust video character density, font size, brightness, contrast, render rate, color treatment, and custom characters.
+- Optional adaptive local histogram contrast, heuristic red-spot softening, and a replayable snowfall reveal.
 - Generate a video export preview first; download only after explicitly confirming with the Download button.
 - A persistent dark/light theme toggle.
 - Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
@@ -49,13 +52,13 @@ npm run preview
 ## Using the studio
 
 1. Open **Studio**, then choose the separate **Image** or **Video** workspace.
-2. Drop a supported local file into the upload area or browse to select it.
-3. Tune the render settings, or open the image motion controls to choose **Falling characters**, **Wave reveal**, **Circular reveal**, **Pixel snowfall**, or a still preview and set the speed.
-4. Download a still image as PNG or TXT. For an animated image or video, generate and review the video preview first, then choose its explicit **Download** button.
+2. In Video Studio, load a local clip, allow webcam access, or choose a generated cosmic-eye animation.
+3. Tune character density, font size, frame rate, colors, and optional rendering effects. Choose an image motion reveal or replay the video snowfall reveal as desired.
+4. Download a still image as PNG or TXT. For a generated animation or video, generate and review the preview first, then choose its explicit **Download** button.
 
-Video exports contain the ASCII canvas only, with no audio. Recording requires browser canvas capture and `MediaRecorder`; the available format is selected from those reported by the browser. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size.
+Video exports contain the ASCII canvas only, with no audio. Recording requires browser canvas capture and `MediaRecorder`; the available format is selected from those reported by the browser. Webcam recording continues until stopped; generated eye animations record for 12 seconds. The camera is stopped after recording. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size. Red-spot softening is a color-threshold heuristic and can also affect other compact red regions.
 
-The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/how-to-use`, and the information pages.
+The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. Video renderer features are adapted from [ASCII-Video-Renderer](https://github.com/officialhazim42/ASCII-Video-Renderer); its MIT license is included in `public/ASCII-Video-Renderer-LICENSE.txt`. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/how-to-use`, and the information pages.
 
 ## Project layout
 
@@ -84,6 +87,6 @@ The **How to Use** page provides image and video walkthroughs, control landmarks
 
 ## Privacy and legal pages
 
-Selected files are handled through browser file APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage. GitHub Pages may process basic connection information to serve the website.
+Selected files and webcam frames are handled locally through browser media APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Webcam access is requested only when selected and its tracks stop after recording or when the source changes. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage. GitHub Pages may process basic connection information to serve the website.
 
 The website includes separate **Privacy Policy**, **Terms of Use**, and **About the Developer** pages.

@@ -9,8 +9,10 @@ import {
 } from "react";
 import {
   drawAsciiFrame,
+  renderEyePixels,
   type AsciiOptions,
   type CharacterSet,
+  type EyeAnimation,
   type RenderMode,
   type VideoStyle,
   videoStyles,
@@ -22,6 +24,7 @@ type Theme = "dark" | "light";
 const SITE_BASE = "/ascii-studio";
 type ImageSource = { file: File; url: string };
 type VideoSource = { file: File; url: string };
+type VideoAnimation = EyeAnimation | null;
 type ExportPreview = { blob: Blob; url: string; type: string; extension: string };
 type VideoExportPreview = ExportPreview & {
   duration: number;
@@ -43,6 +46,11 @@ const initialOptions: AsciiOptions = {
   background: "#080d0a",
   invert: false,
   flipHorizontal: false,
+  suppressRedSpot: true,
+  adaptiveContrast: true,
+  snowReveal: false,
+  snowDuration: 3,
+  snowDrift: 0.35,
 };
 
 const formatBytes = (bytes: number) => {
@@ -236,6 +244,13 @@ function ControlPanel({
       <div className="render-toggles">
         <label><input type="checkbox" checked={options.invert} disabled={disabled} onChange={(event) => onChange("invert", event.currentTarget.checked)} /> Invert tones</label>
         <label><input type="checkbox" checked={options.flipHorizontal} disabled={disabled} onChange={(event) => onChange("flipHorizontal", event.currentTarget.checked)} /> Flip horizontally</label>
+        {isVideo && (
+          <>
+            <label><input type="checkbox" checked={options.suppressRedSpot} disabled={disabled} onChange={(event) => onChange("suppressRedSpot", event.currentTarget.checked)} /> Soften concentrated red spots</label>
+            <label><input type="checkbox" checked={options.adaptiveContrast} disabled={disabled} onChange={(event) => onChange("adaptiveContrast", event.currentTarget.checked)} /> Adaptive local contrast</label>
+            <label><input type="checkbox" checked={options.snowReveal} disabled={disabled} onChange={(event) => onChange("snowReveal", event.currentTarget.checked)} /> Snowfall reveal</label>
+          </>
+        )}
       </div>
 
       <RangeControl
@@ -306,6 +321,12 @@ function ControlPanel({
 
       {isVideo && onFpsChange && (
         <RangeControl label="Render rate" value={fps} min={6} max={24} suffix=" fps" disabled={disabled} onChange={onFpsChange} />
+      )}
+      {isVideo && options.snowReveal && (
+        <>
+          <RangeControl label="Snowfall duration" value={options.snowDuration} min={1} max={8} step={0.5} suffix=" s" disabled={disabled} onChange={(value) => onChange("snowDuration", value)} />
+          <RangeControl label="Snow drift" value={options.snowDrift} min={0} max={1} step={0.05} suffix="×" disabled={disabled} onChange={(value) => onChange("snowDrift", value)} />
+        </>
       )}
       <p className="panel-note"><Icon name="spark" size={15} /> Adjustments update the real pixel render.</p>
     </aside>
@@ -596,7 +617,7 @@ function ImageConverter({
     try {
       const stream = canvas.captureStream(24);
       animationStreamRef.current = stream;
-      const formats = ["video/webm;codecs=vp9", "video/webm;codecs=vp8", "video/webm"];
+      const formats = ["video/webm;codecs=vp8", "video/webm;codecs=vp9", "video/webm"];
       const mimeType = formats.find((format) => MediaRecorder.isTypeSupported(format));
       const recorder = mimeType ? new MediaRecorder(stream, { mimeType }) : new MediaRecorder(stream);
       const chunks: Blob[] = [];
@@ -760,6 +781,10 @@ function VideoConverter({
   onReset: () => void;
 }) {
   const [video, setVideo] = useState<VideoSource | null>(null);
+  const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
+  const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
+  const [cameraDeviceId, setCameraDeviceId] = useState("");
+  const [animation, setAnimation] = useState<VideoAnimation>(null);
   const [ready, setReady] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -770,10 +795,17 @@ function VideoConverter({
   const [canRecord, setCanRecord] = useState(false);
   const [exportPreview, setExportPreview] = useState<VideoExportPreview | null>(null);
   const videoRef = useRef<HTMLVideoElement>(null);
+  const eyeSourceRef = useRef<HTMLCanvasElement>(null);
   const outputRef = useRef<HTMLCanvasElement>(null);
   const sampleRef = useRef<HTMLCanvasElement>(null);
   const recorderRef = useRef<MediaRecorder | null>(null);
+  const captureStreamRef = useRef<MediaStream | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const animationStartRef = useRef(0);
+  const snowStartRef = useRef(0);
+  const recordingStartRef = useRef(0);
+  const lastMediaTimeRef = useRef(0);
+  const exportTimerRef = useRef<number | null>(null);
   const supportedExtensions = /\.(mp4|webm|mov|m4v|ogv|ogg)$/i;
 
   useEffect(() => {
@@ -786,6 +818,22 @@ function VideoConverter({
   useEffect(() => () => {
     if (exportPreview) URL.revokeObjectURL(exportPreview.url);
   }, [exportPreview]);
+
+  useEffect(() => () => {
+    cameraStream?.getTracks().forEach((track) => track.stop());
+  }, [cameraStream]);
+
+  useEffect(() => () => {
+    if (exportTimerRef.current !== null) window.clearTimeout(exportTimerRef.current);
+    const recorder = recorderRef.current;
+    if (recorder?.state === "recording") {
+      recorder.ondataavailable = null;
+      recorder.onerror = null;
+      recorder.onstop = null;
+      recorder.stop();
+    }
+    captureStreamRef.current?.getTracks().forEach((track) => track.stop());
+  }, []);
 
   const receiveFile = useCallback((file: File) => {
     setError("");
@@ -800,6 +848,8 @@ function VideoConverter({
       return;
     }
     setReady(false);
+    setCameraStream(null);
+    setAnimation(null);
     setDuration(0);
     setCurrentTime(0);
     setVideo({ file, url: URL.createObjectURL(file) });
@@ -825,18 +875,151 @@ function VideoConverter({
     };
   }, [video]);
 
+  useEffect(() => {
+    const element = videoRef.current;
+    if (!cameraStream || !element) return;
+    element.srcObject = cameraStream;
+    element.muted = true;
+    element.play().catch((playError: unknown) => {
+      setError(playError instanceof Error ? `Camera preview could not start: ${playError.message}` : "Camera preview could not start.");
+    });
+    return () => {
+      element.pause();
+      element.srcObject = null;
+    };
+  }, [cameraStream]);
+
+  const startWebcam = async (deviceId = cameraDeviceId) => {
+    if (!navigator.mediaDevices?.getUserMedia) {
+      setError("This browser does not support webcam access. Use a video file or a generated eye animation instead.");
+      return;
+    }
+    try {
+      const stream = await navigator.mediaDevices.getUserMedia({
+        video: deviceId ? { deviceId: { exact: deviceId } } : true,
+        audio: false,
+      });
+      setError("");
+      setExportMessage("");
+      setExportPreview(null);
+      setVideo(null);
+      setAnimation(null);
+      setReady(false);
+      setDuration(0);
+      setCurrentTime(0);
+      setCameraStream(stream);
+      try {
+        const devices = await navigator.mediaDevices.enumerateDevices();
+        setCameraDevices(devices.filter((device) => device.kind === "videoinput"));
+        const activeDevice = stream.getVideoTracks()[0]?.getSettings().deviceId;
+        if (activeDevice) setCameraDeviceId(activeDevice);
+      } catch (deviceError) {
+        setError(deviceError instanceof Error
+          ? `Camera started, but available devices could not be listed: ${deviceError.message}`
+          : "Camera started, but available devices could not be listed.");
+      }
+    } catch (cameraError) {
+      setError(cameraError instanceof Error
+        ? `Webcam could not start: ${cameraError.message}`
+        : "Webcam could not start. Check the browser camera permission and try again.");
+    }
+  };
+
+  const startEyeAnimation = (nextAnimation: EyeAnimation) => {
+    cameraStream?.getTracks().forEach((track) => track.stop());
+    setCameraStream(null);
+    setVideo(null);
+    setAnimation(nextAnimation);
+    setReady(true);
+    setDuration(12);
+    setCurrentTime(0);
+    setError("");
+    setExportMessage("");
+    setExportPreview(null);
+    animationStartRef.current = performance.now();
+    snowStartRef.current = performance.now();
+  };
+
   const drawCurrentFrame = useCallback(() => {
     const element = videoRef.current;
     const output = outputRef.current;
     const sample = sampleRef.current;
-    if (!element || !output || !sample || !element.videoWidth || !element.videoHeight) return;
+    if (!output || !sample) return;
     try {
-      drawAsciiFrame(element, element.videoWidth, element.videoHeight, output, sample, options, element.currentTime);
+      if (animation) {
+        const source = eyeSourceRef.current;
+        if (!source) return;
+        const animationTime = ((performance.now() - animationStartRef.current) / 1000) % 12;
+        const width = Math.max(120, Math.min(240, Math.round(options.columns * 1.25)));
+        const height = Math.round(width * 9 / 16);
+        if (source.width !== width) source.width = width;
+        if (source.height !== height) source.height = height;
+        const context = source.getContext("2d", { willReadFrequently: true });
+        if (!context) throw new Error("This browser could not create the animated-eye canvas.");
+        const image = context.createImageData(width, height);
+        image.data.set(renderEyePixels(width, height, animationTime, animation));
+        context.putImageData(image, 0, 0);
+        const animationOptions = options.suppressRedSpot
+          ? { ...options, suppressRedSpot: false }
+          : options;
+        drawAsciiFrame(source, width, height, output, sample, animationOptions, animationTime, (performance.now() - snowStartRef.current) / 1000);
+      } else if (element && element.videoWidth && element.videoHeight) {
+        drawAsciiFrame(
+          element,
+          element.videoWidth,
+          element.videoHeight,
+          output,
+          sample,
+          options,
+          element.currentTime,
+          (performance.now() - snowStartRef.current) / 1000,
+        );
+      }
       setError("");
     } catch (renderError) {
       setError(renderError instanceof Error ? renderError.message : "The video frame could not be rendered.");
     }
-  }, [options]);
+  }, [animation, options]);
+
+  const replayAnimation = () => {
+    animationStartRef.current = performance.now();
+    snowStartRef.current = performance.now();
+    setCurrentTime(0);
+    drawCurrentFrame();
+  };
+
+  useEffect(() => {
+    if (recording || (!animation && !options.snowReveal)) return;
+    const handleKeyDown = (event: KeyboardEvent) => {
+      const target = event.target;
+      if (
+        event.key.toLowerCase() !== "r" ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        (target instanceof HTMLElement && (
+          target.isContentEditable ||
+          ["INPUT", "SELECT", "TEXTAREA", "BUTTON"].includes(target.tagName)
+        ))
+      ) return;
+      event.preventDefault();
+      if (animation) {
+        animationStartRef.current = performance.now();
+        setCurrentTime(0);
+      }
+      snowStartRef.current = performance.now();
+      drawCurrentFrame();
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, [animation, drawCurrentFrame, options.snowReveal, recording]);
+
+  useEffect(() => {
+    if (options.snowReveal) {
+      snowStartRef.current = performance.now();
+      drawCurrentFrame();
+    }
+  }, [drawCurrentFrame, options.snowReveal]);
 
   useEffect(() => {
     if (!ready || exportPreview) return;
@@ -846,11 +1029,32 @@ function VideoConverter({
     let failed = false;
     const renderLoop = (now: number) => {
       const element = videoRef.current;
-      if (element && !element.paused && !element.ended && now - lastFrameTime >= 1000 / fps && !failed) {
+      const isPlaying = animation !== null || Boolean(element && !element.paused && !element.ended);
+      if (isPlaying && now - lastFrameTime >= 1000 / fps && !failed) {
         lastFrameTime = now;
         try {
-          if (element.videoWidth && element.videoHeight && outputRef.current && sampleRef.current) {
-            drawAsciiFrame(element, element.videoWidth, element.videoHeight, outputRef.current, sampleRef.current, options, element.currentTime);
+          const time = animation
+            ? (now - animationStartRef.current) / 1000
+            : element?.currentTime ?? 0;
+          if (!animation && !cameraStream && time + 0.2 < lastMediaTimeRef.current) {
+            snowStartRef.current = now;
+          }
+          if (!animation && element) lastMediaTimeRef.current = time;
+          if (animation) setCurrentTime(time % 12);
+          else if (cameraStream) setCurrentTime(time);
+          if (animation) {
+            drawCurrentFrame();
+          } else if (element?.videoWidth && element.videoHeight && outputRef.current && sampleRef.current) {
+            drawAsciiFrame(
+              element,
+              element.videoWidth,
+              element.videoHeight,
+              outputRef.current,
+              sampleRef.current,
+              options,
+              time,
+              (now - snowStartRef.current) / 1000,
+            );
           }
         } catch (renderError) {
           failed = true;
@@ -861,9 +1065,13 @@ function VideoConverter({
     };
     animationId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationId);
-  }, [drawCurrentFrame, exportPreview, fps, options, ready]);
+  }, [animation, cameraStream, drawCurrentFrame, exportPreview, fps, options, ready]);
 
   const finishRecording = useCallback(() => {
+    if (exportTimerRef.current !== null) {
+      window.clearTimeout(exportTimerRef.current);
+      exportTimerRef.current = null;
+    }
     const recorder = recorderRef.current;
     if (recorder?.state === "recording") recorder.stop();
   }, []);
@@ -871,7 +1079,7 @@ function VideoConverter({
   const startExport = async () => {
     const canvas = outputRef.current;
     const element = videoRef.current;
-    if (!canvas || !element || !ready) {
+    if (!canvas || (!element && !animation) || !ready) {
       setExportMessage("Wait for a decoded video frame before starting an export.");
       return;
     }
@@ -882,9 +1090,10 @@ function VideoConverter({
 
     try {
       const stream = canvas.captureStream(fps);
+      captureStreamRef.current = stream;
       const candidates = [
-        "video/webm;codecs=vp9",
         "video/webm;codecs=vp8",
+        "video/webm;codecs=vp9",
         "video/webm",
         "video/mp4;codecs=avc1.42E01E",
         "video/mp4",
@@ -897,14 +1106,28 @@ function VideoConverter({
         if (event.data.size > 0) chunksRef.current.push(event.data);
       };
       recorder.onerror = () => {
+        if (exportTimerRef.current !== null) {
+          window.clearTimeout(exportTimerRef.current);
+          exportTimerRef.current = null;
+        }
         setExportMessage("The browser encountered an error while encoding this video.");
         setRecording(false);
         stream.getTracks().forEach((track) => track.stop());
+        captureStreamRef.current = null;
       };
       recorder.onstop = () => {
+        if (exportTimerRef.current !== null) {
+          window.clearTimeout(exportTimerRef.current);
+          exportTimerRef.current = null;
+        }
         stream.getTracks().forEach((track) => track.stop());
+        captureStreamRef.current = null;
         setRecording(false);
-        element.pause();
+        if (element && !cameraStream && !animation) element.pause();
+        if (cameraStream) {
+          cameraStream.getTracks().forEach((track) => track.stop());
+          setCameraStream(null);
+        }
         const type = recorder.mimeType || mimeType || "application/octet-stream";
         const result = new Blob(chunksRef.current, { type });
         chunksRef.current = [];
@@ -917,13 +1140,16 @@ function VideoConverter({
           : type.startsWith("video/webm")
             ? "webm"
             : "video";
-        const selectedStyle = videoStyles.find((style) => style.value === options.videoStyle)?.label ?? options.videoStyle;
+        const selectedStyle = animation
+          ? animationLabel
+          : videoStyles.find((style) => style.value === options.videoStyle)?.label ?? options.videoStyle;
+        const elapsed = Math.max(0, (performance.now() - recordingStartRef.current) / 1000);
         setExportPreview({
           blob: result,
           url: URL.createObjectURL(result),
           type,
           extension,
-          duration: element.duration,
+          duration: animation ? Math.min(elapsed, 12) : cameraStream ? elapsed : element?.duration ?? elapsed,
           width: canvas.width,
           height: canvas.height,
           style: selectedStyle,
@@ -933,11 +1159,25 @@ function VideoConverter({
       recorder.start(500);
       setExportPreview(null);
       setRecording(true);
-      setExportMessage("Recording rendered canvas frames. Playback will start from the beginning.");
-      element.currentTime = 0;
-      await element.play();
+      setExportMessage(animation
+        ? "Recording the generated ASCII animation. The preview will finish after 12 seconds."
+        : cameraStream
+          ? "Recording the live webcam as ASCII. Stop when you are ready to review."
+          : "Recording rendered canvas frames. Playback will start from the beginning.");
+      recordingStartRef.current = performance.now();
+      snowStartRef.current = performance.now();
+      if (animation) {
+        animationStartRef.current = performance.now();
+        setCurrentTime(0);
+        exportTimerRef.current = window.setTimeout(finishRecording, 12_000);
+      } else if (element) {
+        if (!cameraStream) element.currentTime = 0;
+        await element.play();
+      }
     } catch (exportError) {
       finishRecording();
+      captureStreamRef.current?.getTracks().forEach((track) => track.stop());
+      captureStreamRef.current = null;
       setRecording(false);
       setExportMessage(
         exportError instanceof Error
@@ -948,13 +1188,24 @@ function VideoConverter({
   };
 
   const progress = duration > 0 ? Math.min(1, currentTime / duration) : 0;
+  const hasSource = Boolean(video || cameraStream || animation);
+  const animationLabel = animation === "dual" ? "Dual neon eyes" : "Cosmic eye";
+  const returnToEditor = () => {
+    if (animation) {
+      animationStartRef.current = performance.now();
+      snowStartRef.current = performance.now();
+      setCurrentTime(0);
+    }
+    setExportPreview(null);
+    setExportMessage("");
+  };
 
   if (exportPreview) {
     return (
       <section className="export-review export-review-page" aria-labelledby="video-export-title">
         <div className="export-review-heading">
           <div><span className="eyebrow">GENERATED LOCALLY · PREVIEW FIRST</span><h2 id="video-export-title">Review your ASCII video</h2></div>
-          <button className="button button-outline" type="button" onClick={() => { setExportPreview(null); setExportMessage(""); }}>
+          <button className="button button-outline" type="button" onClick={returnToEditor}>
             Back to editor
           </button>
         </div>
@@ -968,7 +1219,7 @@ function VideoConverter({
         </dl>
         <p className="export-subcaption">This export contains the ASCII canvas only; audio is not included. It has not been downloaded.</p>
         <div className="export-review-actions">
-          <button className="button button-outline" type="button" onClick={() => { setExportPreview(null); setExportMessage(""); }}>
+          <button className="button button-outline" type="button" onClick={returnToEditor}>
             Cancel preview
           </button>
           <button className="button button-primary" type="button" onClick={() => downloadBlob(exportPreview.blob, `ascii-studio.${exportPreview.extension}`)}>
@@ -982,48 +1233,128 @@ function VideoConverter({
   return (
     <div className="tool-layout">
       <div className="tool-main">
-        {!video ? (
-          <UploadZone
-            kind="video"
-            accept="video/*,.mp4,.webm,.mov,.m4v,.ogv,.ogg"
-            helper="MP4 · WEBM · MOV · M4V · OGV  /  Up to 500 MB"
-            onFile={receiveFile}
-          />
+        {!hasSource ? (
+          <>
+            <UploadZone
+              kind="video"
+              accept="video/*,.mp4,.webm,.mov,.m4v,.ogv,.ogg"
+              helper="MP4 · WEBM · MOV · M4V · OGV  /  Up to 500 MB"
+              onFile={receiveFile}
+            />
+            <div className="video-source-actions" aria-label="Other video sources">
+              <button className="button button-outline" type="button" onClick={() => { void startWebcam(); }}>
+                <Icon name="video" size={16} /> Use webcam
+              </button>
+              <button className="button button-outline" type="button" onClick={() => startEyeAnimation("cosmic")}>
+                <Icon name="spark" size={16} /> Cosmic eye
+              </button>
+              <button className="button button-outline" type="button" onClick={() => startEyeAnimation("dual")}>
+                <Icon name="spark" size={16} /> Dual neon eyes
+              </button>
+            </div>
+          </>
         ) : (
           <>
             <div className="media-toolbar">
               <div className="file-detail">
-                <span className="file-chip video-chip">VID</span>
-                <div><strong>{video.file.name}</strong><span>{formatBytes(video.file.size)}{ready ? ` · ${duration ? `${Math.round(duration)} sec` : "Live stream"}` : " · Reading video…"}</span></div>
+                <span className="file-chip video-chip">{cameraStream ? "CAM" : animation ? "FX" : "VID"}</span>
+                <div>
+                  <strong>{video?.file.name ?? (cameraStream ? "Live webcam" : animationLabel)}</strong>
+                  <span>{video
+                    ? `${formatBytes(video.file.size)}${ready ? ` · ${Math.round(duration)} sec` : " · Reading video…"}`
+                    : cameraStream
+                      ? `Live camera · ${ready ? "connected" : "starting…"}`
+                      : "Generated animation · 12 second loop"}</span>
+                </div>
               </div>
-              <button type="button" className="quiet-button" disabled={recording} onClick={() => { setVideo(null); setReady(false); setError(""); setExportMessage(""); }}>
-                Replace file
-              </button>
+              <div className="media-toolbar-actions">
+                {animation && (
+                  <button type="button" className="quiet-button" disabled={recording} onClick={replayAnimation}>
+                    Replay animation · R
+                  </button>
+                )}
+                {cameraStream && cameraDevices.length > 1 && (
+                  <label className="camera-select">
+                    <span className="sr-only">Camera device</span>
+                    <select
+                      value={cameraDeviceId}
+                      disabled={recording}
+                      onChange={(event) => {
+                        const deviceId = event.currentTarget.value;
+                        setCameraDeviceId(deviceId);
+                        void startWebcam(deviceId);
+                      }}
+                    >
+                      {cameraDevices.map((device, index) => (
+                        <option key={device.deviceId} value={device.deviceId}>{device.label || `Camera ${index + 1}`}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                {options.snowReveal && (
+                  <button
+                    type="button"
+                    className="quiet-button"
+                    disabled={!ready || recording}
+                    onClick={() => { snowStartRef.current = performance.now(); drawCurrentFrame(); }}
+                  >
+                    Replay snowfall
+                  </button>
+                )}
+                <button type="button" className="quiet-button" disabled={recording} onClick={() => {
+                  cameraStream?.getTracks().forEach((track) => track.stop());
+                  setCameraStream(null);
+                  setVideo(null);
+                  setAnimation(null);
+                  setReady(false);
+                  setError("");
+                  setExportMessage("");
+                }}>
+                  Change source
+                </button>
+              </div>
             </div>
 
             <div className="preview-grid video-preview-grid">
               <section className="preview-card">
-                <div className="preview-heading"><span>ORIGINAL VIDEO</span><span className="preview-dot" /></div>
+                <div className="preview-heading"><span>{animation ? "GENERATED SOURCE" : cameraStream ? "LIVE WEBCAM" : "ORIGINAL VIDEO"}</span><span className="preview-dot" /></div>
                 <div className="preview-stage video-stage">
-                  <video
-                    ref={videoRef}
-                    src={video.url}
-                    controls
-                    playsInline
-                    onLoadedMetadata={(event) => {
-                      const element = event.currentTarget;
-                      setDuration(Number.isFinite(element.duration) ? element.duration : 0);
-                    }}
-                    onLoadedData={() => { setReady(true); setError(""); }}
-                    onError={() => {
-                      setReady(false);
-                      setError("This browser could not decode the video. Try an H.264 MP4 or VP8/VP9 WebM file.");
-                    }}
-                    onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
-                    onSeeked={() => drawCurrentFrame()}
-                    onPause={() => drawCurrentFrame()}
-                    onEnded={() => { setCurrentTime(duration); finishRecording(); }}
-                  />
+                  {animation ? (
+                    <canvas ref={eyeSourceRef} className="eye-source-canvas" aria-label={`Generated ${animationLabel.toLowerCase()} animation`} />
+                  ) : (
+                    <video
+                      ref={videoRef}
+                      src={video?.url}
+                      autoPlay={Boolean(cameraStream)}
+                      muted={Boolean(cameraStream)}
+                      controls={!cameraStream && !recording}
+                      loop={!cameraStream && !recording}
+                      playsInline
+                      onLoadedMetadata={(event) => {
+                        const element = event.currentTarget;
+                        setDuration(Number.isFinite(element.duration) ? element.duration : 0);
+                      }}
+                      onLoadedData={() => {
+                        snowStartRef.current = performance.now();
+                        lastMediaTimeRef.current = 0;
+                        setReady(true);
+                        setError("");
+                      }}
+                      onError={() => {
+                        setReady(false);
+                        setError("This browser could not decode the video. Try an H.264 MP4 or VP8/VP9 WebM file.");
+                      }}
+                      onTimeUpdate={(event) => setCurrentTime(event.currentTarget.currentTime)}
+                      onSeeked={() => drawCurrentFrame()}
+                      onPause={() => drawCurrentFrame()}
+                      onEnded={() => {
+                        if (!cameraStream && !animation) {
+                          setCurrentTime(duration);
+                          finishRecording();
+                        }
+                      }}
+                    />
+                  )}
                 </div>
               </section>
               <section className="preview-card ascii-card">
@@ -1056,8 +1387,8 @@ function VideoConverter({
 
             {recording && (
               <div className="export-progress" role="status">
-                <div><span className="recording-indicator" /> Recording ASCII frames <strong>{Math.round(progress * 100)}%</strong></div>
-                <progress value={progress} max={1} />
+                <div><span className="recording-indicator" /> Recording ASCII frames <strong>{duration > 0 ? `${Math.round(progress * 100)}%` : `LIVE · ${formatTime(currentTime)}`}</strong></div>
+                {duration > 0 && <progress value={progress} max={1} />}
                 <button className="text-button" type="button" onClick={finishRecording}>Stop and review preview</button>
               </div>
             )}
@@ -1078,8 +1409,8 @@ function VideoConverter({
             </div>
           </>
         )}
-        {!video && error && <p className="notice error-notice" role="alert">{error}</p>}
-        {!video && exportMessage && <p className="notice error-notice" role="status">{exportMessage}</p>}
+        {!hasSource && error && <p className="notice error-notice" role="alert">{error}</p>}
+        {!hasSource && exportMessage && <p className="notice error-notice" role="status">{exportMessage}</p>}
         <canvas ref={sampleRef} className="offscreen-canvas" aria-hidden="true" />
       </div>
       <ControlPanel options={options} onChange={onChange} onReset={onReset} disabled={recording} isVideo fps={fps} onFpsChange={setFps} />
@@ -1303,13 +1634,14 @@ function HowToUsePage() {
   ];
   const videoSteps = [
     ["Open Video Studio", "Choose Video in navigation or open it from the Studio page.", "Navigation → Video"],
-    ["Upload a video", "Browse or drag a local video into the upload area. Common browser-playable MP4, WEBM, MOV, M4V, and OGV files are accepted up to 500 MB.", "Video Studio → Media input"],
+    ["Choose a source", "Upload a local video, start a webcam preview, or generate a cosmic eye or cyan-and-crimson dual-eye animation. Webcam permission is requested only when you choose Use webcam.", "Video Studio → Media input"],
     ["Play and pause", "Use the native controls under Original video. Seek with the timeline beneath the two previews.", "Original video controls"],
-    ["Choose a real frame style", "Select Classic, Dense, Minimal, Terminal, Matrix, Amber, Cyberpunk, Color, Negative, Contrast, Braille, Blocks, Binary, Edge, Dither, Animated, Gradient, or Custom.", "Settings panel → ASCII video style"],
+    ["Choose a real frame style", "Select Classic, Dense, Minimal, Terminal, Matrix, Amber, Cyberpunk, Color, Negative, Contrast, Braille, Blocks, Binary, Edge, Dither, Animated, Gradient, or Custom. Local videos loop during preview.", "Settings panel → ASCII video style"],
     ["Set frame rate and quality", "Render rate controls frames sampled per second. Character density and font size control output size; lower them for smoother playback on slower devices.", "Settings panel → Sliders"],
+    ["Apply renderer effects", "Enable adaptive local contrast or the heuristic red-spot softening filter. Snowfall reveal has adjustable duration and drift; replay it from the media toolbar. Red softening is color-based, not face-aware.", "Settings panel → Render effects"],
     ["Preview live output", "Play the source to see its frames rendered in the adjacent ASCII canvas. Style, color, brightness, and contrast changes update the preview.", "Live ASCII video"],
-    ["Generate an export preview", "Choose Generate ASCII video. The source plays from the beginning while the canvas is recorded; wait for playback to finish or stop early.", "Below the timeline → Generate"],
-    ["Review, then download", "Inspect the generated video, style, format, duration, dimensions, and size. Download is a separate, explicit action; Back to editor lets you revise and generate again.", "Export review screen"],
+    ["Generate an export preview", "Choose Generate ASCII video. A video file plays from the beginning; webcam recording continues until you stop it; generated eye animations record for 12 seconds.", "Below the timeline → Generate"],
+    ["Replay and export", "Use Replay animation or press R to restart an eye reveal. Review the generated video, style, format, duration, dimensions, and size before the separate Download action.", "Media toolbar → Replay"],
   ];
   const extraSteps = [
     ["Presets and styles", "Character-set choices and the video style library act as quick presets. Select Custom characters to enter your own dark-to-bright ramp."],
@@ -1334,11 +1666,12 @@ function HowToUsePage() {
             <figcaption>Image Studio — upload, tune, preview motion, and export.</figcaption>
           </figure>
           <figure className="guide-screenshot">
-            <img src={`${SITE_BASE}/guide-video-workspace.png`} alt="Video Studio with the upload area, live preview space, and video rendering settings." />
-            <figcaption>Video Studio — choose a frame style and render settings before uploading a video.</figcaption>
+            <img src={`${SITE_BASE}/guide-video-workspace.png`} alt="Video Studio showing a generated eye animation, the live ASCII output, and adjustable render settings." />
+            <figcaption>Video Studio — generate an eye animation, preview the ASCII output, and tune renderer effects.</figcaption>
           </figure>
         </div>
       </section>
+      <p className="guide-attribution">The webcam renderer and generative eye effects are browser-native adaptations inspired by the <a href="https://github.com/officialhazim42/ASCII-Video-Renderer" target="_blank" rel="noreferrer">ASCII Video Renderer</a>. See its <a href={`${SITE_BASE}/ASCII-Video-Renderer-LICENSE.txt`}>MIT license</a>.</p>
       <GuideSteps title="Image to ASCII" steps={imageSteps} />
       <GuideSteps title="Video to ASCII" steps={videoSteps} />
       <section className="guide-section">

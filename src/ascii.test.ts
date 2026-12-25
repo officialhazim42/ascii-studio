@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { pixelsToAscii, pixelsToVideoAscii, type AsciiOptions } from "./ascii";
+import { pixelsToAscii, pixelsToVideoAscii, renderEyePixels, type AsciiOptions } from "./ascii";
 
 const videoOptions = (videoStyle: AsciiOptions["videoStyle"]): AsciiOptions => ({
   columns: 40,
@@ -14,6 +14,11 @@ const videoOptions = (videoStyle: AsciiOptions["videoStyle"]): AsciiOptions => (
   background: "#080d0a",
   invert: false,
   flipHorizontal: false,
+  suppressRedSpot: false,
+  adaptiveContrast: false,
+  snowReveal: false,
+  snowDuration: 3,
+  snowDrift: 0.35,
 });
 
 describe("pixelsToAscii", () => {
@@ -103,5 +108,60 @@ describe("pixelsToAscii", () => {
 
     expect(edge).not.toEqual(classic);
     expect(dither).not.toEqual(undithered);
+  });
+
+  it("softens concentrated red pixels only when suppression is enabled", () => {
+    const pixels = new Uint8ClampedArray(3 * 3 * 4);
+    for (let index = 0; index < 9; index += 1) {
+      pixels.set([0, 0, 0, 255], index * 4);
+    }
+    pixels.set([255, 0, 0, 255], 4 * 4);
+    const plain = pixelsToVideoAscii(pixels, 3, 3, {
+      ...videoOptions("classic"),
+      customCharacters: " .:-=+*#%@",
+      characterSet: "custom",
+    });
+    const softened = pixelsToVideoAscii(pixels, 3, 3, {
+      ...videoOptions("classic"),
+      customCharacters: " .:-=+*#%@",
+      characterSet: "custom",
+      suppressRedSpot: true,
+    });
+
+    expect(plain[1][1]).toBe(":");
+    expect(softened[1][1]).toBe(" ");
+  });
+
+  it("enhances local contrast without changing the disabled renderer", () => {
+    const pixels = new Uint8ClampedArray(16 * 16 * 4);
+    for (let y = 0; y < 16; y += 1) {
+      for (let x = 0; x < 16; x += 1) {
+        const value = x % 2 === 0 ? 110 : 120;
+        pixels.set([value, value, value, 255], (y * 16 + x) * 4);
+      }
+    }
+    const options = { ...videoOptions("classic"), customCharacters: " .:-=+*#%@", characterSet: "custom" as const };
+    const plain = pixelsToVideoAscii(pixels, 16, 16, options);
+    const enhanced = pixelsToVideoAscii(pixels, 16, 16, { ...options, adaptiveContrast: true });
+
+    expect(enhanced).not.toEqual(plain);
+  });
+
+  it("generates moving cosmic and dual-eye pixel frames", () => {
+    const cosmic = renderEyePixels(120, 50, 0, "cosmic");
+    const later = renderEyePixels(120, 50, 1, "cosmic");
+    const dual = renderEyePixels(120, 50, 0, "dual");
+    const hasRed = Array.from({ length: dual.length / 4 }, (_, index) => {
+      const offset = index * 4;
+      return dual[offset] > dual[offset + 2] * 1.5;
+    }).some(Boolean);
+    const hasCyan = Array.from({ length: dual.length / 4 }, (_, index) => {
+      const offset = index * 4;
+      return dual[offset + 2] > dual[offset] * 1.5 && dual[offset + 1] > dual[offset];
+    }).some(Boolean);
+
+    expect(cosmic).not.toEqual(later);
+    expect(hasRed).toBe(true);
+    expect(hasCyan).toBe(true);
   });
 });

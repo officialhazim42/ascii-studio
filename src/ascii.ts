@@ -105,8 +105,9 @@ export function renderEyePixels(
           Math.exp(-((dx + 0.1) ** 2 + (ny - lookY + 0.1) ** 2) / 0.0045) > 0.35 ||
           Math.exp(-((dx - 0.1) ** 2 + (ny - lookY - 0.08) ** 2) / 0.0022) > 0.35
         );
-        const lidGlow = Math.exp(-((Math.abs(ny - lookY) - eyeHeight) ** 2) / 0.0028) *
-          (Math.abs(eyeX) < eye.halfWidth + 0.06);
+        const lidGlow = Math.abs(eyeX) < eye.halfWidth + 0.06
+          ? Math.exp(-((Math.abs(ny - lookY) - eyeHeight) ** 2) / 0.0028)
+          : 0;
         const auraRadius = Math.hypot(eyeX * 0.72, ny);
         const ringRadius = animation === "dual"
           ? 0.64 + 0.025 * Math.sin(normalizedTime * 1.8)

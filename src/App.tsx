@@ -775,10 +775,14 @@ function VideoConverter({
   options,
   onChange,
   onReset,
+  fps,
+  onFpsChange,
 }: {
   options: AsciiOptions;
   onChange: <K extends keyof AsciiOptions>(key: K, value: AsciiOptions[K]) => void;
   onReset: () => void;
+  fps: number;
+  onFpsChange: (fps: number) => void;
 }) {
   const [video, setVideo] = useState<VideoSource | null>(null);
   const [cameraStream, setCameraStream] = useState<MediaStream | null>(null);
@@ -788,7 +792,6 @@ function VideoConverter({
   const [ready, setReady] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
-  const [fps, setFps] = useState(12);
   const [error, setError] = useState("");
   const [exportMessage, setExportMessage] = useState("");
   const [recording, setRecording] = useState(false);
@@ -1413,7 +1416,7 @@ function VideoConverter({
         {!hasSource && exportMessage && <p className="notice error-notice" role="status">{exportMessage}</p>}
         <canvas ref={sampleRef} className="offscreen-canvas" aria-hidden="true" />
       </div>
-      <ControlPanel options={options} onChange={onChange} onReset={onReset} disabled={recording} isVideo fps={fps} onFpsChange={setFps} />
+      <ControlPanel options={options} onChange={onChange} onReset={onReset} disabled={recording} isVideo fps={fps} onFpsChange={onFpsChange} />
     </div>
   );
 }
@@ -1602,6 +1605,8 @@ function ConverterPage({ mode }: { mode: StudioMode }) {
               : <VideoConverter
                 options={options}
                 onChange={changeOption}
+                fps={fps}
+                onFpsChange={setFps}
                 onReset={() => { setOptions(initialOptions); setFps(12); }}
               />}
           </div>

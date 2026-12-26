@@ -14,7 +14,9 @@ import {
   type CharacterSet,
   type EyeAnimation,
   type RenderMode,
+  type VideoAnimation as VideoAnimationEffect,
   type VideoStyle,
+  videoAnimations,
   videoStyles,
 } from "./ascii";
 
@@ -789,6 +791,7 @@ function VideoConverter({
   const [cameraDevices, setCameraDevices] = useState<MediaDeviceInfo[]>([]);
   const [cameraDeviceId, setCameraDeviceId] = useState("");
   const [animation, setAnimation] = useState<VideoAnimation>(null);
+  const [videoAnimation, setVideoAnimation] = useState<VideoAnimationEffect>("normal");
   const [ready, setReady] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -976,13 +979,14 @@ function VideoConverter({
           options,
           element.currentTime,
           (performance.now() - snowStartRef.current) / 1000,
+          video ? videoAnimation : "normal",
         );
       }
       setError("");
     } catch (renderError) {
       setError(renderError instanceof Error ? renderError.message : "The video frame could not be rendered.");
     }
-  }, [animation, options]);
+  }, [animation, options, video, videoAnimation]);
 
   const replayAnimation = () => {
     animationStartRef.current = performance.now();
@@ -992,7 +996,7 @@ function VideoConverter({
   };
 
   useEffect(() => {
-    if (recording || (!animation && !options.snowReveal)) return;
+    if (recording || (!animation && !options.snowReveal && !(video && videoAnimation === "snowfall"))) return;
     const handleKeyDown = (event: KeyboardEvent) => {
       const target = event.target;
       if (
@@ -1015,7 +1019,7 @@ function VideoConverter({
     };
     window.addEventListener("keydown", handleKeyDown);
     return () => window.removeEventListener("keydown", handleKeyDown);
-  }, [animation, drawCurrentFrame, options.snowReveal, recording]);
+  }, [animation, drawCurrentFrame, options.snowReveal, recording, video, videoAnimation]);
 
   useEffect(() => {
     if (options.snowReveal) {
@@ -1023,6 +1027,12 @@ function VideoConverter({
       drawCurrentFrame();
     }
   }, [drawCurrentFrame, options.snowReveal]);
+
+  useEffect(() => {
+    if (!ready || !video) return;
+    if (videoAnimation === "snowfall") snowStartRef.current = performance.now();
+    drawCurrentFrame();
+  }, [drawCurrentFrame, ready, video, videoAnimation]);
 
   useEffect(() => {
     if (!ready || exportPreview) return;
@@ -1057,6 +1067,7 @@ function VideoConverter({
               options,
               time,
               (now - snowStartRef.current) / 1000,
+              video ? videoAnimation : "normal",
             );
           }
         } catch (renderError) {
@@ -1068,7 +1079,7 @@ function VideoConverter({
     };
     animationId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationId);
-  }, [animation, cameraStream, drawCurrentFrame, exportPreview, fps, options, ready]);
+  }, [animation, cameraStream, drawCurrentFrame, exportPreview, fps, options, ready, video, videoAnimation]);
 
   const finishRecording = useCallback(() => {
     if (exportTimerRef.current !== null) {
@@ -1294,7 +1305,7 @@ function VideoConverter({
                     </select>
                   </label>
                 )}
-                {options.snowReveal && (
+                {(options.snowReveal || (video && videoAnimation === "snowfall")) && (
                   <button
                     type="button"
                     className="quiet-button"
@@ -1400,15 +1411,32 @@ function VideoConverter({
 
             <div className="download-row video-export-row">
               <div><span className="export-caption">Generate an export preview</span><span className="export-subcaption">Records the rendered ASCII canvas in a browser-supported format. Audio is not included; download is a separate step.</span></div>
-              <button
-                className={recording ? "button button-outline export-button" : "button button-primary export-button"}
-                type="button"
-                disabled={!ready || (!recording && !canRecord)}
-                onClick={recording ? finishRecording : startExport}
-              >
-                <Icon name={recording ? "video" : "download"} size={16} />
-                {recording ? "Stop & preview" : canRecord ? "Generate preview" : "Recording unavailable"}
-              </button>
+              <div className="video-export-actions">
+                {video && (
+                  <label className="select-control video-animation-control">
+                    <span className="control-label">Animation</span>
+                    <select
+                      aria-label="Animation"
+                      disabled={recording}
+                      value={videoAnimation}
+                      onChange={(event) => setVideoAnimation(event.currentTarget.value as VideoAnimationEffect)}
+                    >
+                      {videoAnimations.map((effect) => (
+                        <option key={effect.value} value={effect.value}>{effect.label}</option>
+                      ))}
+                    </select>
+                  </label>
+                )}
+                <button
+                  className={recording ? "button button-outline export-button" : "button button-primary export-button"}
+                  type="button"
+                  disabled={!ready || (!recording && !canRecord)}
+                  onClick={recording ? finishRecording : startExport}
+                >
+                  <Icon name={recording ? "video" : "download"} size={16} />
+                  {recording ? "Stop & preview" : canRecord ? "Generate preview" : "Recording unavailable"}
+                </button>
+              </div>
             </div>
           </>
         )}
@@ -1643,9 +1671,10 @@ function HowToUsePage() {
     ["Play and pause", "Use the native controls under Original video. Seek with the timeline beneath the two previews.", "Original video controls"],
     ["Choose a real frame style", "Select Classic, Dense, Minimal, Terminal, Matrix, Amber, Cyberpunk, Color, Negative, Contrast, Braille, Blocks, Binary, Edge, Dither, Animated, Gradient, or Custom. Local videos loop during preview.", "Settings panel → ASCII video style"],
     ["Set frame rate and quality", "Render rate controls frames sampled per second. Character density and font size control output size; lower them for smoother playback on slower devices.", "Settings panel → Sliders"],
-    ["Apply renderer effects", "Enable adaptive local contrast or the heuristic red-spot softening filter. Snowfall reveal has adjustable duration and drift; replay it from the media toolbar. Red softening is color-based, not face-aware.", "Settings panel → Render effects"],
-    ["Preview live output", "Play the source to see its frames rendered in the adjacent ASCII canvas. Style, color, brightness, and contrast changes update the preview.", "Live ASCII video"],
-    ["Generate an export preview", "Choose Generate ASCII video. A video file plays from the beginning; webcam recording continues until you stop it; generated eye animations record for 12 seconds.", "Below the timeline → Generate"],
+    ["Choose an animation", "After loading a video, use the Animation list above Generate preview to choose Snowfall, Reveal, Circular, Diagonal Shine, Matrix Rain, Glitch/Flicker, CRT Scanline, Pulse/Wave, or None/Normal.", "Above the export controls"],
+    ["Apply renderer effects", "Enable adaptive local contrast or the heuristic red-spot softening filter. Snowfall reveal also has adjustable duration and drift; replay it from the media toolbar. Red softening is color-based, not face-aware.", "Settings panel → Render effects"],
+    ["Preview live output", "Play the source to see its frames rendered in the adjacent ASCII canvas. Animation, style, color, brightness, and contrast changes update the preview.", "Live ASCII video"],
+    ["Generate an export preview", "Choose Generate preview. The selected animation is recorded with the ASCII canvas. Webcam recording continues until you stop it; generated eye animations record for 12 seconds.", "Below the timeline → Generate"],
     ["Replay and export", "Use Replay animation or press R to restart an eye reveal. Review the generated video, style, format, duration, dimensions, and size before the separate Download action.", "Media toolbar → Replay"],
   ];
   const extraSteps = [

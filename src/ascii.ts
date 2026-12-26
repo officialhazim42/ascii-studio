@@ -26,9 +26,96 @@ export const videoStyles = [
   { value: "custom", label: "Custom characters" },
 ] as const;
 
+export const videoAnimations = [
+  { value: "normal", label: "None / Normal" },
+  { value: "snowfall", label: "Snowfall" },
+  { value: "reveal", label: "Reveal" },
+  { value: "circular", label: "Circular" },
+  { value: "diagonal-shine", label: "Diagonal Shine" },
+  { value: "matrix-rain", label: "Matrix Rain" },
+  { value: "glitch", label: "Glitch / Flicker" },
+  { value: "crt-scanline", label: "CRT Scanline" },
+  { value: "pulse-wave", label: "Pulse / Wave" },
+] as const;
+
 export type CharacterSet = keyof typeof characterSets | "custom";
 export type RenderMode = "mono" | "color" | "terminal" | "custom";
 export type VideoStyle = (typeof videoStyles)[number]["value"];
+export type VideoAnimation = (typeof videoAnimations)[number]["value"];
+
+export interface VideoAnimationCellStyle {
+  alpha: number;
+  offsetX: number;
+  offsetY: number;
+  color?: string;
+}
+
+const clamp = (value: number, min: number, max: number) =>
+  Math.min(max, Math.max(min, value));
+
+export function getVideoAnimationCellStyle(
+  animation: VideoAnimation,
+  x: number,
+  y: number,
+  columns: number,
+  rows: number,
+  frameTime: number,
+): VideoAnimationCellStyle {
+  const time = Math.max(0, frameTime);
+  const cellSeed = (salt: number) =>
+    Math.abs(Math.sin((y * columns + x + salt) * 12.9898) * 43758.5453) % 1;
+  const normalizedX = x / Math.max(1, columns - 1);
+  const normalizedY = y / Math.max(1, rows - 1);
+  const style: VideoAnimationCellStyle = { alpha: 1, offsetX: 0, offsetY: 0 };
+
+  if (animation === "reveal") {
+    const progress = clamp(
+      ((time % 2.4) - (normalizedY * 0.25 + cellSeed(0) * 0.28)) / 0.2,
+      0,
+      1,
+    );
+    style.alpha = progress;
+    style.offsetY = (1 - progress) * -4;
+  } else if (animation === "circular") {
+    const distance = Math.hypot(normalizedX - 0.5, normalizedY - 0.5);
+    style.alpha = 0.3 + 0.7 * (0.5 + 0.5 * Math.sin((distance * 2.4 - time * 0.75) * Math.PI * 2));
+  } else if (animation === "diagonal-shine") {
+    const position = (1 - normalizedX + normalizedY) / 2;
+    const progress = (time % 2.8) / 2.8;
+    const distance = Math.abs(position - progress);
+    style.alpha = 0.45 + 0.55 * Math.exp(-(distance * distance) / 0.003);
+    if (distance < 0.075) style.color = "#eafff1";
+  } else if (animation === "matrix-rain") {
+    const columnSeed = Math.abs(Math.sin((x + 7) * 12.9898) * 43758.5453) % 1;
+    const lane = x % 5 === 0;
+    const head = (time * 5 + columnSeed * rows) % (rows + 4);
+    const distance = (head - y + rows + 4) % (rows + 4);
+    if (lane && distance < 5) {
+      style.alpha = 0.45 + (1 - distance / 5) * 0.55;
+      style.color = distance < 1 ? "#c5ffd2" : "#44d76d";
+    }
+  } else if (animation === "glitch") {
+    const flicker = cellSeed(Math.floor(time * 12));
+    style.alpha = 0.72 + 0.28 * Math.sin(time * 39 + y * 0.7);
+    if (flicker > 0.94) {
+      style.offsetX = (flicker > 0.97 ? 1 : -1) * 1.5;
+      style.color = flicker > 0.97 ? "#ff6685" : "#6de5ff";
+    }
+  } else if (animation === "crt-scanline") {
+    style.alpha = y % 3 === 0 ? 0.72 : 1;
+    const scanline = Math.floor(time * 12) % Math.max(1, rows);
+    if (Math.abs(y - scanline) <= 1) {
+      style.alpha = 1;
+      style.color = "#b8ffd0";
+    }
+  } else if (animation === "pulse-wave") {
+    style.alpha = 0.35 + 0.65 * (
+      0.5 + 0.5 * Math.sin(normalizedX * Math.PI * 4 - time * 4 + normalizedY * Math.PI * 2)
+    );
+  }
+
+  return style;
+}
 
 export interface AsciiOptions {
   columns: number;
@@ -55,9 +142,6 @@ export interface AsciiFrame {
   columns: number;
   rows: number;
 }
-
-const clamp = (value: number, min: number, max: number) =>
-  Math.min(max, Math.max(min, value));
 
 export type EyeAnimation = "cosmic" | "dual";
 
@@ -527,6 +611,7 @@ export function drawAsciiFrame(
   options: AsciiOptions,
   frameTime = 0,
   revealTime = frameTime,
+  animation: VideoAnimation = "normal",
 ): AsciiFrame {
   if (!sourceWidth || !sourceHeight) {
     throw new Error("The media does not have a usable frame yet.");
@@ -590,8 +675,9 @@ export function drawAsciiFrame(
       : options.mode;
   const specialPalette = ["amber", "cyberpunk", "gradient", "matrix"].includes(style);
   const snowDuration = clamp(options.snowDuration, 1, 8);
-  const snowfall = options.snowReveal && revealTime < snowDuration;
-  if (outputMode !== "color" && !specialPalette && !snowfall) {
+  const snowfall = (animation === "snowfall" || (animation === "normal" && options.snowReveal)) &&
+    revealTime < snowDuration;
+  if (outputMode !== "color" && !specialPalette && !snowfall && animation === "normal") {
     outputContext.fillStyle = outputMode === "terminal" ? "#69f0ae" : options.foreground;
     for (let y = 0; y < outputRows; y += 1) {
       outputContext.fillText(textRows[y], 0, y * lineHeight);
@@ -638,31 +724,43 @@ export function drawAsciiFrame(
     for (let x = 0; x < outputColumns; x += 1) {
       const character = textRows[y][x];
       if (character === " " || character === "\u2800") continue;
+      const animationStyle = getVideoAnimationCellStyle(
+        animation,
+        x,
+        y,
+        outputColumns,
+        outputRows,
+        frameTime,
+      );
       const seed = Math.abs(Math.sin((y * outputColumns + x + 1) * 12.9898) * 43758.5453) % 1;
       const rowDelay = ((1 - y / Math.max(1, outputRows - 1)) * 0.55 + seed * 0.45) * 0.55;
       const progress = snowfall
         ? clamp((revealTime / snowDuration - rowDelay) / 0.4, 0, 1)
         : 1;
-      if (progress === 0) continue;
+      if (progress === 0 || animationStyle.alpha === 0) continue;
       const eased = 1 - (1 - progress) ** 2.6;
       const drawX = x * cellWidth + (
         snowfall
           ? Math.sin(revealTime * 8 + seed * Math.PI * 2) * (1 - eased) * cellWidth * clamp(options.snowDrift, 0, 1) * 3
           : 0
-      );
+      ) + animationStyle.offsetX * cellWidth;
       const drawY = y * lineHeight + (
         snowfall ? -lineHeight * 2 + (y * lineHeight + lineHeight * 2) * eased - y * lineHeight : 0
-      );
-      outputContext.globalAlpha = snowfall ? 0.35 + eased * 0.65 : 1;
-      outputContext.fillStyle = outputMode === "color" || specialPalette
+      ) + animationStyle.offsetY;
+      outputContext.globalAlpha = (snowfall ? 0.35 + eased * 0.65 : 1) * animationStyle.alpha;
+      outputContext.fillStyle = animationStyle.color ?? (outputMode === "color" || specialPalette
         ? getColor(x, y)
         : outputMode === "terminal"
           ? "#69f0ae"
-          : options.foreground;
+          : options.foreground);
       outputContext.fillText(character, drawX, drawY);
     }
   }
   outputContext.globalAlpha = 1;
+  if (animation === "crt-scanline") {
+    outputContext.fillStyle = "rgba(0, 0, 0, 0.13)";
+    for (let y = 1; y < height; y += 3) outputContext.fillRect(0, y, width, 1);
+  }
 
   return { text: textRows.join("\n"), columns: outputColumns, rows: outputRows };
 }

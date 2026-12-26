@@ -1,5 +1,11 @@
 import { describe, expect, it } from "vitest";
-import { pixelsToAscii, pixelsToVideoAscii, renderEyePixels, type AsciiOptions } from "./ascii";
+import {
+  getVideoAnimationCellStyle,
+  pixelsToAscii,
+  pixelsToVideoAscii,
+  renderEyePixels,
+  type AsciiOptions,
+} from "./ascii";
 
 const videoOptions = (videoStyle: AsciiOptions["videoStyle"]): AsciiOptions => ({
   columns: 40,
@@ -163,5 +169,25 @@ describe("pixelsToAscii", () => {
     expect(cosmic).not.toEqual(later);
     expect(hasRed).toBe(true);
     expect(hasCyan).toBe(true);
+  });
+});
+
+describe("video animation effects", () => {
+  it("keeps normal rendering unchanged and animates circular waves over time", () => {
+    expect(getVideoAnimationCellStyle("normal", 5, 5, 10, 10, 1)).toEqual({
+      alpha: 1,
+      offsetX: 0,
+      offsetY: 0,
+    });
+    expect(getVideoAnimationCellStyle("circular", 5, 5, 10, 10, 0).alpha)
+      .not.toBe(getVideoAnimationCellStyle("circular", 5, 5, 10, 10, 0.5).alpha);
+  });
+
+  it("sweeps the diagonal shine from the top-right toward the bottom-left", () => {
+    const topRight = getVideoAnimationCellStyle("diagonal-shine", 39, 0, 40, 40, 0);
+    const bottomLeft = getVideoAnimationCellStyle("diagonal-shine", 0, 39, 40, 40, 2.73);
+
+    expect(topRight.color).toBe("#eafff1");
+    expect(bottomLeft.color).toBe("#eafff1");
   });
 });

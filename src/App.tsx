@@ -1,4 +1,6 @@
 import {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useRef,
@@ -20,6 +22,9 @@ import {
   videoAnimations,
   videoStyles,
 } from "./ascii";
+import UniversePreview from "./UniversePreview";
+
+const UniverseExperience = lazy(() => import("./UniverseExperience"));
 
 type StudioMode = "image" | "video";
 type AnimationStyle = "still" | "fall" | "wave" | "circle" | "snow";
@@ -1550,6 +1555,7 @@ function SiteFooter() {
           <a href={`${SITE_BASE}/studio`}>Open studio</a>
           <a href={`${SITE_BASE}/image`}>Image converter</a>
           <a href={`${SITE_BASE}/video`}>Video converter</a>
+          <a href={`${SITE_BASE}/universe`}>Interactive universe</a>
           <a href={`${SITE_BASE}/how-to-use`}>How to use</a>
           <a href={`${SITE_BASE}/about`}>About ASCII Studio</a>
         </div>
@@ -1597,7 +1603,8 @@ function SiteLayout({
 
 function HomePage() {
   return (
-    <section className="hero-section" id="home">
+    <>
+      <section className="hero-section" id="home">
         <div className="hero-copy">
           <div className="hero-kicker"><span className="status-pip" /> BROWSER-POWERED MEDIA TOOL</div>
           <h1>TURN YOUR MEDIA<br />INTO <span>ASCII ART</span><b className="hero-period">.</b></h1>
@@ -1608,6 +1615,18 @@ function HomePage() {
           <div className="hero-footnote"><Icon name="lock" size={15} /> Your files stay on your device. No uploads. No account.</div>
         </div>
       </section>
+      <section className="home-universe-section section-wrap" aria-labelledby="universe-promo-title">
+        <UniversePreview href={`${SITE_BASE}/universe`} />
+      </section>
+    </>
+  );
+}
+
+function UniversePage() {
+  return (
+    <Suspense fallback={<div className="universe-loading" role="status">Preparing the particle universe…</div>}>
+      <UniverseExperience />
+    </Suspense>
   );
 }
 
@@ -1862,6 +1881,7 @@ const pageTitles: Record<string, string> = {
   "/studio": "Studio — ASCII Studio",
   "/image": "Image Studio — ASCII Studio",
   "/video": "Video Studio — ASCII Studio",
+  "/universe": "Every Universe Says I Love You — ASCII Studio",
   "/how-to-use": "How to Use — ASCII Studio",
   "/about": "About — ASCII Studio",
   "/privacy": "Privacy Policy — ASCII Studio",
@@ -1924,6 +1944,9 @@ function App() {
       break;
     case "/video":
       page = <ConverterPage mode="video" />;
+      break;
+    case "/universe":
+      page = <UniversePage />;
       break;
     case "/how-to-use":
       page = <HowToUsePage />;

@@ -1,6 +1,6 @@
 # ASCII Studio
 
-ASCII Studio is a browser-based image and video to ASCII converter built with React, TypeScript, Vite, the Canvas 2D API, and the HTML5 Video API. Media is decoded and processed locally in your browser; the project has no backend, account flow, API key, or external runtime dependency.
+ASCII Studio is a browser-based image and video to ASCII converter built with React, TypeScript, Vite, the Canvas 2D API, and the HTML5 Video API. Media is decoded and processed locally in your browser; the project has no backend, account flow, API key, or third-party service calls.
 
 **Live website:** [officialhazim42.github.io/ascii-studio](https://officialhazim42.github.io/ascii-studio/)
 
@@ -22,6 +22,8 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Optional adaptive local histogram contrast, heuristic red-spot softening, and a replayable snowfall reveal.
 - Generate a video export preview first; download only after explicitly confirming with the Download button.
 - A persistent dark/light theme toggle.
+- A multilingual Three.js particle story with personalized messages, star, heart, galaxy, and rose scenes, pointer gestures, and heartbeat animation.
+- A live animated homepage preview with minimize and full-screen controls, responsive canvas sizing, and a direct handoff to the interactive story.
 - Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
 
 ## Requirements
@@ -51,14 +53,16 @@ npm run preview
 
 ## Using the studio
 
-1. Open **Studio**, then choose the separate **Image** or **Video** workspace.
+1. Open **Studio**, then choose the separate **Image** or **Video** workspace, or open the interactive universe from the homepage.
 2. In Video Studio, load a local clip, allow webcam access, or choose a generated cosmic-eye animation.
 3. Tune character density, font size, frame rate, colors, and optional rendering effects. Choose an image motion reveal or replay the video snowfall reveal as desired.
 4. Download a still image as PNG or TXT. For a generated animation or video, generate and review the preview first, then choose its explicit **Download** button.
 
+The interactive universe runs as its own route at `/universe`; enter a name to start the story, drag to rotate, tap to scatter particles, or double-tap to move to the next scene. Its Three.js dependency is bundled with the site for production rather than loaded from a CDN.
+
 Video exports contain the ASCII canvas only, with no audio. Recording requires browser canvas capture and `MediaRecorder`; the available format is selected from those reported by the browser. Webcam recording continues until stopped; generated eye animations record for 12 seconds. The camera is stopped after recording. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size. Red-spot softening is a color-threshold heuristic and can also affect other compact red regions.
 
-The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. Video renderer features are adapted from [ASCII-Video-Renderer](https://github.com/officialhazim42/ASCII-Video-Renderer); its MIT license is included in `public/ASCII-Video-Renderer-LICENSE.txt`. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/how-to-use`, and the information pages.
+The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. Video renderer features are adapted from [ASCII-Video-Renderer](https://github.com/officialhazim42/ASCII-Video-Renderer); its MIT license is included in `public/ASCII-Video-Renderer-LICENSE.txt`. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/universe`, `/how-to-use`, and the information pages.
 
 ## Project layout
 
@@ -82,6 +86,8 @@ The **How to Use** page provides image and video walkthroughs, control landmarks
     ├── ascii.ts
     ├── ascii.test.ts
     ├── main.tsx
+    ├── UniverseExperience.tsx
+    ├── UniversePreview.tsx
     └── styles.css
 ```
 
@@ -90,3 +96,5 @@ The **How to Use** page provides image and video walkthroughs, control landmarks
 Selected files and webcam frames are handled locally through browser media APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Webcam access is requested only when selected and its tracks stop after recording or when the source changes. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage. GitHub Pages may process basic connection information to serve the website.
 
 The website includes separate **Privacy Policy**, **Terms of Use**, and **About the Developer** pages.
+
+The interactive particle story is adapted from [Every Universe Says I Love You](https://github.com/officialhazim42/every-universe-says-i-love-you).

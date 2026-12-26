@@ -9,6 +9,7 @@ import {
 } from "react";
 import {
   drawAsciiFrame,
+  type VideoAnimationTiming,
   renderEyePixels,
   type AsciiOptions,
   type CharacterSet,
@@ -792,6 +793,8 @@ function VideoConverter({
   const [cameraDeviceId, setCameraDeviceId] = useState("");
   const [animation, setAnimation] = useState<VideoAnimation>(null);
   const [videoAnimation, setVideoAnimation] = useState<VideoAnimationEffect>("normal");
+  const [animationTiming, setAnimationTiming] = useState<VideoAnimationTiming>("intro");
+  const [animationIntroDuration, setAnimationIntroDuration] = useState(3);
   const [ready, setReady] = useState(false);
   const [duration, setDuration] = useState(0);
   const [currentTime, setCurrentTime] = useState(0);
@@ -980,13 +983,15 @@ function VideoConverter({
           element.currentTime,
           (performance.now() - snowStartRef.current) / 1000,
           video ? videoAnimation : "normal",
+          animationTiming,
+          animationIntroDuration,
         );
       }
       setError("");
     } catch (renderError) {
       setError(renderError instanceof Error ? renderError.message : "The video frame could not be rendered.");
     }
-  }, [animation, options, video, videoAnimation]);
+  }, [animation, animationIntroDuration, animationTiming, options, video, videoAnimation]);
 
   const replayAnimation = () => {
     animationStartRef.current = performance.now();
@@ -1068,6 +1073,8 @@ function VideoConverter({
               time,
               (now - snowStartRef.current) / 1000,
               video ? videoAnimation : "normal",
+              animationTiming,
+              animationIntroDuration,
             );
           }
         } catch (renderError) {
@@ -1079,7 +1086,7 @@ function VideoConverter({
     };
     animationId = requestAnimationFrame(renderLoop);
     return () => cancelAnimationFrame(animationId);
-  }, [animation, cameraStream, drawCurrentFrame, exportPreview, fps, options, ready, video, videoAnimation]);
+  }, [animation, animationIntroDuration, animationTiming, cameraStream, drawCurrentFrame, exportPreview, fps, options, ready, video, videoAnimation]);
 
   const finishRecording = useCallback(() => {
     if (exportTimerRef.current !== null) {
@@ -1413,19 +1420,44 @@ function VideoConverter({
               <div><span className="export-caption">Generate an export preview</span><span className="export-subcaption">Records the rendered ASCII canvas in a browser-supported format. Audio is not included; download is a separate step.</span></div>
               <div className="video-export-actions">
                 {video && (
-                  <label className="select-control video-animation-control">
-                    <span className="control-label">Animation</span>
-                    <select
-                      aria-label="Animation"
-                      disabled={recording}
-                      value={videoAnimation}
-                      onChange={(event) => setVideoAnimation(event.currentTarget.value as VideoAnimationEffect)}
-                    >
-                      {videoAnimations.map((effect) => (
-                        <option key={effect.value} value={effect.value}>{effect.label}</option>
-                      ))}
-                    </select>
-                  </label>
+                  <>
+                    <label className="select-control video-animation-control">
+                      <span className="control-label">Animation</span>
+                      <select
+                        aria-label="Animation"
+                        disabled={recording}
+                        value={videoAnimation}
+                        onChange={(event) => setVideoAnimation(event.currentTarget.value as VideoAnimationEffect)}
+                      >
+                        {videoAnimations.map((effect) => (
+                          <option key={effect.value} value={effect.value}>{effect.label}</option>
+                        ))}
+                      </select>
+                    </label>
+                    <label className="select-control video-animation-control">
+                      <span className="control-label">Animation timing</span>
+                      <select
+                        aria-label="Animation timing"
+                        disabled={recording}
+                        value={animationTiming}
+                        onChange={(event) => setAnimationTiming(event.currentTarget.value as VideoAnimationTiming)}
+                      >
+                        <option value="intro">Intro Only (First Few Seconds)</option>
+                        <option value="continuous">Continuous (Until End of Video)</option>
+                      </select>
+                    </label>
+                    {animationTiming === "intro" && (
+                      <RangeControl
+                        label="Intro duration"
+                        value={animationIntroDuration}
+                        min={2}
+                        max={5}
+                        suffix=" s"
+                        disabled={recording}
+                        onChange={setAnimationIntroDuration}
+                      />
+                    )}
+                  </>
                 )}
                 <button
                   className={recording ? "button button-outline export-button" : "button button-primary export-button"}
@@ -1671,7 +1703,7 @@ function HowToUsePage() {
     ["Play and pause", "Use the native controls under Original video. Seek with the timeline beneath the two previews.", "Original video controls"],
     ["Choose a real frame style", "Select Classic, Dense, Minimal, Terminal, Matrix, Amber, Cyberpunk, Color, Negative, Contrast, Braille, Blocks, Binary, Edge, Dither, Animated, Gradient, or Custom. Local videos loop during preview.", "Settings panel → ASCII video style"],
     ["Set frame rate and quality", "Render rate controls frames sampled per second. Character density and font size control output size; lower them for smoother playback on slower devices.", "Settings panel → Sliders"],
-    ["Choose an animation", "After loading a video, use the Animation list above Generate preview to choose Snowfall, Reveal, Circular, Diagonal Shine, Matrix Rain, Glitch/Flicker, CRT Scanline, Pulse/Wave, or None/Normal.", "Above the export controls"],
+    ["Choose an animation", "After loading a video, choose an animation and select Intro Only (3 seconds by default, adjustable from 2–5 seconds) or Continuous. The timing choice is included in the generated preview.", "Above the export controls"],
     ["Apply renderer effects", "Enable adaptive local contrast or the heuristic red-spot softening filter. Snowfall reveal also has adjustable duration and drift; replay it from the media toolbar. Red softening is color-based, not face-aware.", "Settings panel → Render effects"],
     ["Preview live output", "Play the source to see its frames rendered in the adjacent ASCII canvas. Animation, style, color, brightness, and contrast changes update the preview.", "Live ASCII video"],
     ["Generate an export preview", "Choose Generate preview. The selected animation is recorded with the ASCII canvas. Webcam recording continues until you stop it; generated eye animations record for 12 seconds.", "Below the timeline → Generate"],

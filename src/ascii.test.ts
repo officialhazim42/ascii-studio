@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import {
+  getVideoAnimationForTime,
   getVideoAnimationCellStyle,
   pixelsToAscii,
   pixelsToVideoAscii,
@@ -173,6 +174,12 @@ describe("pixelsToAscii", () => {
 });
 
 describe("video animation effects", () => {
+  it("limits intro animations to the configured duration while keeping continuous animations active", () => {
+    expect(getVideoAnimationForTime("circular", "intro", 2.99, 3)).toBe("circular");
+    expect(getVideoAnimationForTime("circular", "intro", 3, 3)).toBe("normal");
+    expect(getVideoAnimationForTime("circular", "continuous", 30, 3)).toBe("circular");
+  });
+
   it("keeps normal rendering unchanged and animates circular waves over time", () => {
     expect(getVideoAnimationCellStyle("normal", 5, 5, 10, 10, 1)).toEqual({
       alpha: 1,

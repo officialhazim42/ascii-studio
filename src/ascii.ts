@@ -42,6 +42,16 @@ export type CharacterSet = keyof typeof characterSets | "custom";
 export type RenderMode = "mono" | "color" | "terminal" | "custom";
 export type VideoStyle = (typeof videoStyles)[number]["value"];
 export type VideoAnimation = (typeof videoAnimations)[number]["value"];
+export type VideoAnimationTiming = "intro" | "continuous";
+
+export function getVideoAnimationForTime(
+  animation: VideoAnimation,
+  timing: VideoAnimationTiming,
+  frameTime: number,
+  introDuration: number,
+): VideoAnimation {
+  return timing === "continuous" || frameTime < introDuration ? animation : "normal";
+}
 
 export interface VideoAnimationCellStyle {
   alpha: number;
@@ -612,11 +622,15 @@ export function drawAsciiFrame(
   frameTime = 0,
   revealTime = frameTime,
   animation: VideoAnimation = "normal",
+  animationTiming: VideoAnimationTiming = "continuous",
+  introDuration = 3,
 ): AsciiFrame {
   if (!sourceWidth || !sourceHeight) {
     throw new Error("The media does not have a usable frame yet.");
   }
 
+  const animationWindowOpen = animationTiming === "continuous" || frameTime < introDuration;
+  const activeAnimation = getVideoAnimationForTime(animation, animationTiming, frameTime, introDuration);
   const columns = clamp(Math.round(options.columns), 32, 180);
   const rows = clamp(Math.round((columns * sourceHeight * 0.52) / sourceWidth), 12, 160);
   const isBraille = options.videoStyle === "braille";
@@ -675,9 +689,13 @@ export function drawAsciiFrame(
       : options.mode;
   const specialPalette = ["amber", "cyberpunk", "gradient", "matrix"].includes(style);
   const snowDuration = clamp(options.snowDuration, 1, 8);
-  const snowfall = (animation === "snowfall" || (animation === "normal" && options.snowReveal)) &&
-    revealTime < snowDuration;
-  if (outputMode !== "color" && !specialPalette && !snowfall && animation === "normal") {
+  const selectedSnowfall = activeAnimation === "snowfall";
+  const snowfallTime = selectedSnowfall ? revealTime % snowDuration : revealTime;
+  const snowfall = animationWindowOpen && (
+    selectedSnowfall ||
+    (activeAnimation === "normal" && options.snowReveal && revealTime < snowDuration)
+  );
+  if (outputMode !== "color" && !specialPalette && !snowfall && activeAnimation === "normal") {
     outputContext.fillStyle = outputMode === "terminal" ? "#69f0ae" : options.foreground;
     for (let y = 0; y < outputRows; y += 1) {
       outputContext.fillText(textRows[y], 0, y * lineHeight);
@@ -725,7 +743,7 @@ export function drawAsciiFrame(
       const character = textRows[y][x];
       if (character === " " || character === "\u2800") continue;
       const animationStyle = getVideoAnimationCellStyle(
-        animation,
+        activeAnimation,
         x,
         y,
         outputColumns,
@@ -735,13 +753,13 @@ export function drawAsciiFrame(
       const seed = Math.abs(Math.sin((y * outputColumns + x + 1) * 12.9898) * 43758.5453) % 1;
       const rowDelay = ((1 - y / Math.max(1, outputRows - 1)) * 0.55 + seed * 0.45) * 0.55;
       const progress = snowfall
-        ? clamp((revealTime / snowDuration - rowDelay) / 0.4, 0, 1)
+        ? clamp((snowfallTime / snowDuration - rowDelay) / 0.4, 0, 1)
         : 1;
       if (progress === 0 || animationStyle.alpha === 0) continue;
       const eased = 1 - (1 - progress) ** 2.6;
       const drawX = x * cellWidth + (
         snowfall
-          ? Math.sin(revealTime * 8 + seed * Math.PI * 2) * (1 - eased) * cellWidth * clamp(options.snowDrift, 0, 1) * 3
+          ? Math.sin(snowfallTime * 8 + seed * Math.PI * 2) * (1 - eased) * cellWidth * clamp(options.snowDrift, 0, 1) * 3
           : 0
       ) + animationStyle.offsetX * cellWidth;
       const drawY = y * lineHeight + (
@@ -757,7 +775,7 @@ export function drawAsciiFrame(
     }
   }
   outputContext.globalAlpha = 1;
-  if (animation === "crt-scanline") {
+  if (activeAnimation === "crt-scanline") {
     outputContext.fillStyle = "rgba(0, 0, 0, 0.13)";
     for (let y = 1; y < height; y += 3) outputContext.fillRect(0, y, width, 1);
   }

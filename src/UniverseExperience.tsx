@@ -21,10 +21,11 @@ const PHRASES = `English|I love you;Hindi|मैं तुमसे प्या
 
 const randomBetween = (min: number, max: number) => min + (max - min) * Math.random();
 
-export default function UniverseExperience() {
+export default function UniverseExperience({ preview = false, paused = false }: { preview?: boolean; paused?: boolean }) {
   const stageRef = useRef<HTMLDivElement>(null);
   const canvasHostRef = useRef<HTMLDivElement>(null);
   const nameInputRef = useRef<HTMLInputElement>(null);
+  const pausedRef = useRef(paused);
   const startStoryRef = useRef<() => void>(() => {});
   const scatterRef = useRef<() => void>(() => {});
   const advanceRef = useRef<() => void>(() => {});
@@ -32,6 +33,10 @@ export default function UniverseExperience() {
   const [started, setStarted] = useState(false);
   const [caption, setCaption] = useState("");
   const [error, setError] = useState("");
+
+  useEffect(() => {
+    pausedRef.current = paused;
+  }, [paused]);
 
   useEffect(() => {
     const stage = stageRef.current;
@@ -52,8 +57,10 @@ export default function UniverseExperience() {
     }
 
     const canvas = renderer.domElement;
-    canvas.setAttribute("aria-label", "Animated multilingual particle scene. Drag to rotate, click to scatter, or double-click to advance.");
-    canvas.tabIndex = 0;
+    canvas.setAttribute("aria-label", preview
+      ? "Preview of the animated multilingual particle story."
+      : "Animated multilingual particle scene. Drag to rotate, click to scatter, or double-click to advance.");
+    canvas.tabIndex = preview ? -1 : 0;
     canvasHost.append(canvas);
 
     const scene = new THREE.Scene();
@@ -363,11 +370,15 @@ export default function UniverseExperience() {
       camera.updateProjectionMatrix();
     };
 
-    canvas.addEventListener("pointerdown", onPointerDown);
-    canvas.addEventListener("pointermove", onPointerMove);
-    canvas.addEventListener("pointerup", onPointerUp);
-    canvas.addEventListener("pointercancel", onPointerCancel);
-    canvas.addEventListener("keydown", onKeyDown);
+    const resizeObserver = new ResizeObserver(resize);
+    resizeObserver.observe(stage);
+    if (!preview) {
+      canvas.addEventListener("pointerdown", onPointerDown);
+      canvas.addEventListener("pointermove", onPointerMove);
+      canvas.addEventListener("pointerup", onPointerUp);
+      canvas.addEventListener("pointercancel", onPointerCancel);
+      canvas.addEventListener("keydown", onKeyDown);
+    }
     window.addEventListener("resize", resize);
     resize();
 
@@ -393,7 +404,7 @@ export default function UniverseExperience() {
       uniforms.time.value += delta;
       camera.position.z = Math.max(10, 3.3 / (0.414 * camera.aspect));
       const currentScene = isStarted ? scenes[sceneIndex] : undefined;
-      if (isStarted && currentScene) {
+      if (isStarted && currentScene && !pausedRef.current) {
         sceneClock += delta;
         if (sceneClock > currentScene.duration && !pointer) advance();
       }
@@ -415,7 +426,7 @@ export default function UniverseExperience() {
         const currentBeat = Math.floor(sceneClock / 1.15);
         if (currentBeat !== beatNumber && sceneClock > 1) {
           beatNumber = currentBeat;
-          playHeartbeat();
+          if (!preview) playHeartbeat();
         }
       }
       uniforms.beat.value = beat;
@@ -428,7 +439,7 @@ export default function UniverseExperience() {
       }
       group.rotation.y += Math.atan2(Math.sin(spin + yaw - group.rotation.y), Math.cos(spin + yaw - group.rotation.y)) * Math.min(1, delta * 4);
       group.rotation.x += ((currentScene?.tilt ?? 0) + pitch - group.rotation.x) * Math.min(1, delta * 3);
-      renderer.render(scene, camera);
+      if (!pausedRef.current) renderer.render(scene, camera);
       animationFrame = window.requestAnimationFrame(frame);
     };
     animationFrame = window.requestAnimationFrame(frame);
@@ -446,6 +457,11 @@ export default function UniverseExperience() {
       goToScene(0);
       canvas.focus({ preventScroll: true });
     };
+    if (preview) {
+      buildStory();
+      isStarted = true;
+      goToScene(0);
+    }
     startStoryRef.current = startStory;
     scatterRef.current = scatter;
     advanceRef.current = advance;
@@ -454,11 +470,14 @@ export default function UniverseExperience() {
       window.cancelAnimationFrame(animationFrame);
       window.clearTimeout(captionTimer);
       window.removeEventListener("resize", resize);
-      canvas.removeEventListener("pointerdown", onPointerDown);
-      canvas.removeEventListener("pointermove", onPointerMove);
-      canvas.removeEventListener("pointerup", onPointerUp);
-      canvas.removeEventListener("pointercancel", onPointerCancel);
-      canvas.removeEventListener("keydown", onKeyDown);
+      resizeObserver.disconnect();
+      if (!preview) {
+        canvas.removeEventListener("pointerdown", onPointerDown);
+        canvas.removeEventListener("pointermove", onPointerMove);
+        canvas.removeEventListener("pointerup", onPointerUp);
+        canvas.removeEventListener("pointercancel", onPointerCancel);
+        canvas.removeEventListener("keydown", onKeyDown);
+      }
       void audio?.close();
       uniforms.map.value.dispose();
       material.dispose();
@@ -470,7 +489,17 @@ export default function UniverseExperience() {
       scatterRef.current = () => {};
       advanceRef.current = () => {};
     };
-  }, []);
+  }, [preview]);
+
+  if (preview) {
+    return (
+      <div className="universe-preview-stage" ref={stageRef}>
+        <div className="universe-canvas" ref={canvasHostRef} />
+        {caption && <p className="universe-caption">{caption}</p>}
+        {error && <p className="universe-error" role="alert">{error}</p>}
+      </div>
+    );
+  }
 
   return (
     <section className="universe-page" aria-label="Every Universe Says I Love You interactive story">

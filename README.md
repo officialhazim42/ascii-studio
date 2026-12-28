@@ -13,7 +13,7 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Side-by-side original and ASCII previews.
 - Falling-character, wave, circular-reveal, and pixel-snowfall animations for still images, with adjustable playback speed and animation export.
 - Export still image artwork as PNG or plain-text ASCII. Generated image animations can be previewed before downloading.
-- Dedicated Home, Studio, Image, Video, How to Use, About the Developer, Privacy Policy, and Terms of Use pages.
+- Dedicated Home, Studio, Image, Video, How to Use, About, Accessibility, Privacy, Cookie Policy, Terms of Service, and Refund Policy pages.
 - Load local video files, play and seek with native video controls, and render actual frames to ASCII as the video plays.
 - Preview local videos in a loop, or use a browser-permitted webcam as a live ASCII source.
 - Generate and export animated cosmic-eye and cyan/crimson dual-eye visuals without uploading a source file.
@@ -22,6 +22,8 @@ ASCII Studio is a browser-based image and video to ASCII converter built with Re
 - Optional adaptive local histogram contrast, heuristic red-spot softening, and a replayable snowfall reveal.
 - Generate a video export preview first; download only after explicitly confirming with the Download button.
 - A persistent dark/light theme toggle.
+- Search across site pages, an expandable FAQ, an informational cookie/storage notice, scroll progress, skip-to-content navigation, and a floating back-to-top control.
+- Copy and print controls for policy pages, with print-friendly styles.
 - A multilingual Three.js particle story with personalized messages, star, heart, galaxy, and rose scenes, pointer gestures, and heartbeat animation.
 - A live animated homepage preview with minimize and full-screen controls, responsive canvas sizing, and a direct handoff to the interactive story.
 - Responsive navigation and footer for mobile and desktop, with user-facing feedback for unsupported media and export errors.
@@ -62,7 +64,7 @@ The interactive universe runs as its own route at `/universe`; enter a name to s
 
 Video exports contain the ASCII canvas only, with no audio. Recording requires browser canvas capture and `MediaRecorder`; the available format is selected from those reported by the browser. Webcam recording continues until stopped; generated eye animations record for 12 seconds. The camera is stopped after recording. Longer clips create larger files and use more browser resources. For smoother performance, reduce character density, frame rate, or source video size. Red-spot softening is a color-threshold heuristic and can also affect other compact red regions.
 
-The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. Video renderer features are adapted from [ASCII-Video-Renderer](https://github.com/officialhazim42/ASCII-Video-Renderer); its MIT license is included in `public/ASCII-Video-Renderer-LICENSE.txt`. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/universe`, `/how-to-use`, and the information pages.
+The **How to Use** page provides image and video walkthroughs, control landmarks, export steps, and troubleshooting tips. Video renderer features are adapted from [ASCII-Video-Renderer](https://github.com/officialhazim42/ASCII-Video-Renderer); its MIT license is included in `public/ASCII-Video-Renderer-LICENSE.txt`. GitHub Pages creates direct route copies for `/studio`, `/image`, `/video`, `/universe`, `/how-to-use`, `/about`, `/privacy`, `/cookies`, `/terms`, `/refunds`, and `/accessibility`.
 
 ## Project layout
 
@@ -93,8 +95,10 @@ The **How to Use** page provides image and video walkthroughs, control landmarks
 
 ## Privacy and legal pages
 
-Selected files and webcam frames are handled locally through browser media APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Webcam access is requested only when selected and its tracks stop after recording or when the source changes. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage. GitHub Pages may process basic connection information to serve the website.
+Selected files and webcam frames are handled locally through browser media APIs and temporary object URLs. Conversion uses Canvas in the current page; no media is uploaded or persisted by this application. Webcam access is requested only when selected and its tracks stop after recording or when the source changes. Temporary object URLs are revoked when media is replaced or the converter is unmounted. The selected light/dark theme is saved in browser local storage, and the cookie/storage notice dismissal is kept in session storage. The app does not request age data or run tracking scripts. There are no accounts or server-side media records; the privacy policy provides a contact route for privacy and data deletion requests. GitHub Pages may process basic connection information to serve the website.
 
-The website includes separate **Privacy Policy**, **Terms of Use**, and **About the Developer** pages.
+The website includes separate **Privacy Policy**, **Cookie Policy**, **Terms of Service**, **Refund Policy**, **Accessibility**, and **About the Developer** pages. The operator contact currently provided is Hazim Bashir Faqeer at hazimbashir.dev@gmail.com; no registered business name or mailing address is represented. The site does not process purchases, so its refund policy explains that there are currently no payments to refund. These general policy pages are informational and should be reviewed for any jurisdiction-specific legal requirements.
+
+The app does not use analytics, advertising, tracking cookies, or third-party runtime SDKs. Runtime dependencies are React and Three.js, bundled locally. The interface uses system fonts and local project assets rather than externally loaded fonts or stock-image services. Theme preference is kept in browser local storage, and dismissal of the cookie/storage notice is kept in session storage for the current tab session. The notice is informational, not a request for consent to tracking.
 
 The interactive particle story is adapted from [Every Universe Says I Love You](https://github.com/officialhazim42/every-universe-says-i-love-you).

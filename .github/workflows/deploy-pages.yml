@@ -33,7 +33,7 @@ jobs:
         run: npm run build
       - name: Generate static page routes
         run: |
-          for route in studio image video universe how-to-use about privacy developer terms; do
+          for route in studio image video universe how-to-use about privacy developer terms cookies refunds accessibility; do
             mkdir -p "dist/${route}"
             cp dist/index.html "dist/${route}/index.html"
           done

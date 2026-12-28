@@ -7,6 +7,7 @@ import {
   useState,
   type ChangeEvent,
   type DragEvent,
+  type FormEvent,
   type ReactNode,
 } from "react";
 import {
@@ -1532,6 +1533,7 @@ function SiteHeader({
         <a href={`${SITE_BASE}/video`} onClick={closeMenu}>Video</a>
         <a href={`${SITE_BASE}/how-to-use`} onClick={closeMenu}>How to use</a>
         <a href={`${SITE_BASE}/about`} onClick={closeMenu}>About</a>
+        <SiteSearch />
         <button className="theme-toggle" type="button" onClick={onToggleTheme} aria-label={`Switch to ${theme === "dark" ? "light" : "dark"} theme`}>
           <span aria-hidden="true">{theme === "dark" ? "☼" : "◐"}</span> {theme === "dark" ? "Light" : "Dark"}
         </button>
@@ -1539,6 +1541,73 @@ function SiteHeader({
       </nav>
       {themeNotice && <span className="theme-notice" role="status">{themeNotice}</span>}
     </header>
+  );
+}
+
+const searchPages = [
+  { title: "Home", href: `${SITE_BASE}/`, keywords: "ascii studio browser tool" },
+  { title: "Studio", href: `${SITE_BASE}/studio`, keywords: "workspace converter" },
+  { title: "Image converter", href: `${SITE_BASE}/image`, keywords: "photo png jpg ascii" },
+  { title: "Video converter", href: `${SITE_BASE}/video`, keywords: "movie webcam animation ascii" },
+  { title: "Interactive universe", href: `${SITE_BASE}/universe`, keywords: "particles story love" },
+  { title: "How to use", href: `${SITE_BASE}/how-to-use`, keywords: "guide help instructions" },
+  { title: "About the developer", href: `${SITE_BASE}/about`, keywords: "contact business details" },
+  { title: "Frequently asked questions", href: `${SITE_BASE}/#faq`, keywords: "faq privacy uploads files" },
+  { title: "Privacy policy", href: `${SITE_BASE}/privacy`, keywords: "data deletion privacy" },
+  { title: "Cookie policy", href: `${SITE_BASE}/cookies`, keywords: "cookies local storage" },
+  { title: "Terms of service", href: `${SITE_BASE}/terms`, keywords: "terms conditions use" },
+  { title: "Refund policy", href: `${SITE_BASE}/refunds`, keywords: "payment refund purchase" },
+  { title: "Accessibility", href: `${SITE_BASE}/accessibility`, keywords: "keyboard contrast alt text reduced motion" },
+];
+
+function SiteSearch() {
+  const [open, setOpen] = useState(false);
+  const [query, setQuery] = useState("");
+  const [message, setMessage] = useState("");
+  const inputRef = useRef<HTMLInputElement>(null);
+  const normalizedQuery = query.trim().toLowerCase();
+  const results = normalizedQuery
+    ? searchPages.filter((page) => `${page.title} ${page.keywords}`.toLowerCase().includes(normalizedQuery))
+    : [];
+
+  useEffect(() => {
+    if (open) inputRef.current?.focus();
+  }, [open]);
+
+  const submitSearch = (event: FormEvent<HTMLFormElement>) => {
+    event.preventDefault();
+    if (results.length === 1) window.location.assign(results[0].href);
+    else setMessage(results.length ? "Choose a result below." : "No matching pages. Try another search.");
+  };
+
+  return (
+    <div className="site-search">
+      <button
+        className="search-toggle"
+        type="button"
+        aria-expanded={open}
+        onClick={() => { setOpen((value) => !value); setQuery(""); setMessage(""); }}
+      >Search</button>
+      {open && (
+        <form id="site-search-panel" className="search-panel" role="search" onSubmit={submitSearch}>
+          <label htmlFor="site-search-input">Search this site</label>
+          <input
+            ref={inputRef}
+            id="site-search-input"
+            type="search"
+            value={query}
+            onChange={(event) => { setQuery(event.currentTarget.value); setMessage(""); }}
+            placeholder="Try “image” or “privacy”"
+          />
+          {results.length > 0 && (
+            <ul className="search-results">
+              {results.map((page) => <li key={page.href}><a href={page.href}>{page.title}</a></li>)}
+            </ul>
+          )}
+          {message && <span className="search-message" role="status">{message}</span>}
+        </form>
+      )}
+    </div>
   );
 }
 
@@ -1562,7 +1631,10 @@ function SiteFooter() {
         <div className="footer-link-group">
           <h2>Information</h2>
           <a href={`${SITE_BASE}/privacy`}>Privacy policy</a>
-          <a href={`${SITE_BASE}/terms`}>Terms of use</a>
+          <a href={`${SITE_BASE}/cookies`}>Cookie policy</a>
+          <a href={`${SITE_BASE}/terms`}>Terms of service</a>
+          <a href={`${SITE_BASE}/refunds`}>Refund policy</a>
+          <a href={`${SITE_BASE}/accessibility`}>Accessibility</a>
           <a href={`${SITE_BASE}/about`}>About the developer</a>
         </div>
         <div className="footer-link-group">
@@ -1592,12 +1664,78 @@ function SiteLayout({
   onToggleTheme: () => void;
   themeNotice: string;
 }) {
+  const [scrollProgress, setScrollProgress] = useState(0);
+  const [showBackToTop, setShowBackToTop] = useState(false);
+
+  useEffect(() => {
+    const updateScroll = () => {
+      const scrollableHeight = document.documentElement.scrollHeight - window.innerHeight;
+      setScrollProgress(scrollableHeight > 0 ? window.scrollY / scrollableHeight : 0);
+      setShowBackToTop(window.scrollY > 500);
+    };
+    updateScroll();
+    window.addEventListener("scroll", updateScroll, { passive: true });
+    window.addEventListener("resize", updateScroll);
+    return () => {
+      window.removeEventListener("scroll", updateScroll);
+      window.removeEventListener("resize", updateScroll);
+    };
+  }, []);
+
   return (
     <>
+      <a className="skip-link" href="#main-content">Skip to content</a>
+      <div className="scroll-progress" aria-hidden="true"><span style={{ transform: `scaleX(${Math.min(1, Math.max(0, scrollProgress))})` }} /></div>
       <SiteHeader theme={theme} onToggleTheme={onToggleTheme} themeNotice={themeNotice} />
-      <main>{children}</main>
+      <main id="main-content">{children}</main>
       <SiteFooter />
+      {showBackToTop && (
+        <button className="back-to-top" type="button" aria-label="Back to top" onClick={() => window.scrollTo({
+          top: 0,
+          behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "auto" : "smooth",
+        })}>↑</button>
+      )}
+      <CookieNotice />
     </>
+  );
+}
+
+function CookieNotice() {
+  const [visible, setVisible] = useState(false);
+  const [status, setStatus] = useState("");
+
+  useEffect(() => {
+    try {
+      setVisible(window.sessionStorage.getItem("ascii-studio-cookie-notice") !== "dismissed");
+    } catch (cause) {
+      setVisible(true);
+      setStatus(cause instanceof Error
+        ? `Session storage is unavailable; this notice may reappear. ${cause.message}`
+        : "Session storage is unavailable; this notice may reappear.");
+    }
+  }, []);
+
+  const dismiss = () => {
+    try {
+      window.sessionStorage.setItem("ascii-studio-cookie-notice", "dismissed");
+    } catch (cause) {
+      setStatus(cause instanceof Error
+        ? `This notice could not be remembered for this session. ${cause.message}`
+        : "This notice could not be remembered for this session.");
+    }
+    setVisible(false);
+  };
+
+  if (!visible) return status ? <span className="sr-only" role="status">{status}</span> : null;
+  return (
+    <aside className="cookie-notice" aria-label="Cookie and storage notice">
+      <div>
+        <strong>Cookie &amp; storage notice</strong>
+        <p>This app does not use tracking cookies. It stores your theme in your browser and temporarily remembers this notice for your session. <a href={`${SITE_BASE}/cookies`}>Cookie policy</a></p>
+        {status && <span className="cookie-storage-status" role="status">{status}</span>}
+      </div>
+      <button type="button" className="button button-primary" onClick={dismiss}>Dismiss</button>
+    </aside>
   );
 }
 
@@ -1617,6 +1755,14 @@ function HomePage() {
       </section>
       <section className="home-universe-section section-wrap" aria-labelledby="universe-promo-title">
         <UniversePreview href={`${SITE_BASE}/universe`} />
+      </section>
+      <section className="faq-section section-wrap" id="faq" aria-labelledby="faq-title">
+        <span className="eyebrow">QUICK ANSWERS</span>
+        <h2 id="faq-title">Frequently asked questions</h2>
+        <details><summary>Are my images or videos uploaded?</summary><p>No. The converter processes selected media in your browser. It does not send media to an ASCII Studio server.</p></details>
+        <details><summary>Does the site use analytics or advertising cookies?</summary><p>No. The app has no analytics or advertising scripts and does not set tracking cookies. See the <a href={`${SITE_BASE}/cookies`}>Cookie Policy</a> for browser storage and hosting details.</p></details>
+        <details><summary>Does ASCII Studio sell anything?</summary><p>No. The current site is free to use and does not process purchases or subscriptions. There are no paid plans or hidden fees.</p></details>
+        <details><summary>Can I ask for my data to be deleted?</summary><p>The app does not create accounts or retain media on a server. You can clear local browser storage yourself or <a href="mailto:hazimbashir.dev@gmail.com?subject=Privacy%20or%20data%20deletion%20request">contact the developer about a privacy request</a>.</p></details>
       </section>
     </>
   );
@@ -1820,15 +1966,93 @@ function PrivacyPage() {
   return (
     <article className="content-page section-wrap">
       <PageIntro eyebrow="PRIVACY POLICY" title="Your media stays yours" lead="This policy explains what ASCII Studio processes when you visit and use the website." />
+      <PolicyActions />
       <div className="prose-panel policy-content">
-        <p className="policy-updated">Last updated: December 24, 2026</p>
-        <section><h2>Media you select</h2><p>Image and video files you choose are processed in your browser using local browser APIs. The application does not upload those files to an ASCII Studio server or save them to an account. Temporary object URLs used for previews are revoked when you replace the file or leave the page.</p></section>
-        <section><h2>Information handled by the site</h2><p>The app does not ask you to create an account and does not include analytics, advertising, or tracking scripts. The site is hosted by GitHub Pages; its infrastructure may process basic connection information to deliver the website, subject to GitHub’s own policies.</p></section>
-        <section><h2>Cookies and local storage</h2><p>ASCII Studio does not set application cookies or persist your media or converter settings. Your light or dark theme preference is saved in your browser’s local storage; you can clear it through your browser settings. Your browser may also keep ordinary cached website files to make future visits faster.</p></section>
-        <section><h2>External links</h2><p>Links to GitHub, the developer’s portfolio, and email open services outside this app. Their privacy practices are governed by those services, not by ASCII Studio.</p></section>
-        <section><h2>Contact</h2><p>For questions about this policy, contact <a href="mailto:hazimbashir.dev@gmail.com">the developer by email</a>.</p></section>
+        <p className="policy-updated">Last updated: December 28, 2026</p>
+        <section><h2>Who operates this site</h2><p>ASCII Studio is an independent project operated by Hazim Bashir Faqeer. For privacy questions or requests, email <a href="mailto:hazimbashir.dev@gmail.com" aria-label="Email the ASCII Studio developer about privacy">hazimbashir.dev@gmail.com</a>.</p></section>
+        <section><h2>Media and device permissions</h2><p>Images and videos you select are processed in your browser using browser APIs. The app does not upload your media to an ASCII Studio server, create an account, or retain media remotely. Temporary preview URLs are revoked when media is replaced or the converter is unmounted. Webcam access is requested only when you choose to use the webcam; its video stream is processed in the browser and tracks are stopped after recording or when the source changes.</p></section>
+        <section><h2>Information and third-party code</h2><p>The app does not include analytics, advertising, tracking pixels, or third-party runtime SDKs. Its runtime dependencies are React and Three.js, bundled with the site; the interactive universe uses Three.js locally rather than loading it from a CDN. GitHub Pages hosts the site and may process connection information and request logs under GitHub’s own policies. External links open services with their own privacy practices.</p></section>
+        <section><h2>Browser storage</h2><p>Your theme preference is saved in browser local storage. The cookie notice dismissal is kept in session storage for the current browser tab session. Neither setting contains your media or is used for analytics or advertising. The app does not set tracking cookies. You can clear this browser storage through your browser settings; ordinary browser caching may also store site files.</p></section>
+        <section><h2>Retention and deletion requests</h2><p>The app does not operate accounts or store selected media or personal profiles on its own server, so it has no such application data to delete. You can clear the theme preference and session storage in your browser. To ask a question or submit a privacy/data deletion request, <a href="mailto:hazimbashir.dev@gmail.com?subject=Privacy%20or%20data%20deletion%20request&body=Please%20describe%20your%20request.%20Do%20not%20attach%20media%20or%20sensitive%20information.">email the developer</a>; do not send media or sensitive information. Hosting-provider logs, if any, are handled by the hosting provider.</p></section>
+        <section><h2>Age and children’s privacy</h2><p>The app does not ask for your age or collect age data, so it does not use an age-consent form. You choose the media to process; that media may contain personal information, but the app processes it locally and does not upload it to an ASCII Studio server.</p></section>
+        <section><h2>Changes and contact</h2><p>This policy may be updated when the app or its data practices change. Contact the operator at <a href="mailto:hazimbashir.dev@gmail.com">hazimbashir.dev@gmail.com</a> with questions.</p></section>
       </div>
     </article>
+  );
+}
+
+function CookiePage() {
+  return (
+    <article className="content-page section-wrap">
+      <PageIntro eyebrow="COOKIE POLICY" title="Small, transparent browser storage" lead="ASCII Studio does not use tracking cookies. This page explains the limited storage used by the app and its hosting provider." />
+      <PolicyActions />
+      <div className="prose-panel policy-content">
+        <p className="policy-updated">Last updated: December 28, 2026</p>
+        <section><h2>Cookies used by ASCII Studio</h2><p>The app does not set cookies for analytics, advertising, or tracking. No optional cookie consent choice is needed for app cookies because there are no such cookies in use. This notice is informational, not consent to tracking.</p></section>
+        <section><h2>Local and session storage</h2><p>The app uses browser local storage to remember your light/dark theme and session storage to remember that you dismissed the cookie notice for the current tab session. These values stay in your browser and are not sent to ASCII Studio. You can clear them in your browser’s site-data or storage settings; clearing them may reset your theme or show the notice again.</p></section>
+        <section><h2>Hosting and browser cache</h2><p>GitHub Pages hosts this site and may process ordinary request information or use infrastructure technologies under its own policies. Your browser may cache site files. ASCII Studio does not control the hosting provider’s infrastructure or cookies, if any.</p></section>
+        <section><h2>Contact</h2><p>For questions about this policy, contact the operator, Hazim Bashir Faqeer, at <a href="mailto:hazimbashir.dev@gmail.com">hazimbashir.dev@gmail.com</a>.</p></section>
+      </div>
+    </article>
+  );
+}
+
+function RefundPage() {
+  return (
+    <article className="content-page section-wrap">
+      <PageIntro eyebrow="REFUND POLICY" title="No purchases, no hidden fees" lead="ASCII Studio is currently free to use and does not sell subscriptions, paid plans, or digital products." />
+      <PolicyActions />
+      <div className="prose-panel policy-content">
+        <p className="policy-updated">Last updated: December 28, 2026</p>
+        <section><h2>Current service</h2><p>ASCII Studio does not accept payments or process purchases. There is no paid service or purchase to refund, and there are no hidden fees or recurring charges from this app.</p></section>
+        <section><h2>If you believe you were charged</h2><p>ASCII Studio has no checkout or payment processor. If you see a charge that appears related to this site, contact <a href="mailto:hazimbashir.dev@gmail.com?subject=Question%20about%20a%20possible%20charge">the developer</a> with the date and a description, but do not send full payment-card details. Also contact the payment provider shown on your statement.</p></section>
+        <section><h2>Future changes</h2><p>If paid products are introduced, pricing and applicable cancellation and refund terms will be shown before any purchase is offered.</p></section>
+      </div>
+    </article>
+  );
+}
+
+function AccessibilityPage() {
+  return (
+    <article className="content-page section-wrap">
+      <PageIntro eyebrow="ACCESSIBILITY" title="Designed for more ways to use the site" lead="Accessibility is an ongoing effort. This page describes current support and known limitations without claiming formal conformance." />
+      <div className="prose-panel policy-content">
+        <p className="policy-updated">Last updated: December 28, 2026</p>
+        <section><h2>Keyboard and navigation</h2><p>Use Tab and Shift+Tab to move through links and controls, Enter or Space to activate buttons, and native browser controls for media. A visible focus indicator, skip-to-content link, responsive menu, and semantic page landmarks are provided.</p></section>
+        <section><h2>Motion and visual content</h2><p>The interface honors the operating system’s reduced-motion preference for CSS transitions and animations. Some canvas-based artwork is visual by nature and does not expose every rendered frame as text. The light and dark themes are available from the site header.</p></section>
+        <section><h2>Ongoing improvements</h2><p>We have not completed a formal WCAG conformance audit, and some controls or visual combinations may still need improvement. To report an accessibility barrier or request help, email <a href="mailto:hazimbashir.dev@gmail.com?subject=Accessibility%20feedback">the developer</a>.</p></section>
+      </div>
+    </article>
+  );
+}
+
+function PolicyActions() {
+  const [status, setStatus] = useState("");
+
+  const copyPolicy = async () => {
+    const policy = document.querySelector(".policy-content");
+    if (!policy) {
+      setStatus("Policy text is unavailable to copy.");
+      return;
+    }
+    if (!navigator.clipboard?.writeText) {
+      setStatus("Copy is unavailable in this browser. Select and copy the policy text instead.");
+      return;
+    }
+    try {
+      await navigator.clipboard.writeText(policy.innerText);
+      setStatus("Policy copied to clipboard.");
+    } catch (cause) {
+      setStatus(cause instanceof Error ? `Could not copy the policy: ${cause.message}` : "Could not copy the policy.");
+    }
+  };
+
+  return (
+    <div className="policy-actions">
+      <button className="quiet-button" type="button" onClick={() => void copyPolicy()}>Copy policy</button>
+      <button className="quiet-button" type="button" onClick={() => window.print()}>Print policy</button>
+      {status && <span role="status">{status}</span>}
+    </div>
   );
 }
 
@@ -1855,13 +2079,15 @@ function DeveloperPage() {
 function TermsPage() {
   return (
     <article className="content-page section-wrap">
-      <PageIntro eyebrow="TERMS OF USE" title="Use the studio thoughtfully" lead="These basic terms describe the intended use and limitations of this browser-based project." />
+      <PageIntro eyebrow="TERMS OF SERVICE" title="Use the studio thoughtfully" lead="These terms describe use of the free, browser-based ASCII Studio project." />
+      <PolicyActions />
       <div className="prose-panel policy-content">
-        <p className="policy-updated">Last updated: December 24, 2026</p>
-        <section><h2>Your files and exports</h2><p>You choose which files to process. Conversion happens in your browser, and you are responsible for having the rights and permissions needed to use your source media and generated exports.</p></section>
-        <section><h2>Availability and compatibility</h2><p>The website is provided as-is, without a guarantee that every browser, file, codec, or export format will work. Video playback and recording depend on browser support and available device resources.</p></section>
-        <section><h2>Responsible use</h2><p>Do not use the website to violate another person’s rights or applicable law. Keep copies of important source files and exports; the app does not provide cloud backup.</p></section>
-        <section><h2>Changes and contact</h2><p>Features and these terms may change as the project evolves. Questions can be sent to <a href="mailto:hazimbashir.dev@gmail.com">the developer by email</a>.</p></section>
+        <p className="policy-updated">Last updated: December 28, 2026</p>
+        <section><h2>Operator and contact</h2><p>The project is operated by Hazim Bashir Faqeer as an independent developer. Contact: <a href="mailto:hazimbashir.dev@gmail.com">hazimbashir.dev@gmail.com</a>. No separate registered business name or mailing address is represented here.</p></section>
+        <section><h2>Using the service</h2><p>You may use the available browser-based tools for lawful purposes. You are responsible for selecting source media you have the right and permission to use, and for reviewing generated exports before using or sharing them.</p></section>
+        <section><h2>Availability and limitations</h2><p>The site is provided free of charge and without a guarantee of uninterrupted availability, compatibility with every browser or file, or error-free results. Video playback and recording depend on browser support and device resources. Keep your own copies of source files and exports; the app does not provide cloud backup.</p></section>
+        <section><h2>Ownership and third-party services</h2><p>You retain any rights you have in source media you choose and exports generated from it. This site does not claim ownership of your media. Third-party hosting and external links are governed by their providers’ terms and policies.</p></section>
+        <section><h2>Changes, law, and questions</h2><p>These terms may be updated when the project changes. Applicable mandatory consumer rights are not limited by this summary. This general text is not legal advice and does not identify a governing jurisdiction; for questions, contact <a href="mailto:hazimbashir.dev@gmail.com">the developer</a>.</p></section>
       </div>
     </article>
   );
@@ -1885,8 +2111,11 @@ const pageTitles: Record<string, string> = {
   "/how-to-use": "How to Use — ASCII Studio",
   "/about": "About — ASCII Studio",
   "/privacy": "Privacy Policy — ASCII Studio",
+  "/cookies": "Cookie Policy — ASCII Studio",
+  "/refunds": "Refund Policy — ASCII Studio",
+  "/accessibility": "Accessibility — ASCII Studio",
   "/developer": "About the Developer — ASCII Studio",
-  "/terms": "Terms of Use — ASCII Studio",
+  "/terms": "Terms of Service — ASCII Studio",
 };
 
 function App() {
@@ -1956,6 +2185,15 @@ function App() {
       break;
     case "/privacy":
       page = <PrivacyPage />;
+      break;
+    case "/cookies":
+      page = <CookiePage />;
+      break;
+    case "/refunds":
+      page = <RefundPage />;
+      break;
+    case "/accessibility":
+      page = <AccessibilityPage />;
       break;
     case "/developer":
       page = <DeveloperPage />;

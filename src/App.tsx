@@ -2030,7 +2030,7 @@ function PolicyActions() {
   const [status, setStatus] = useState("");
 
   const copyPolicy = async () => {
-    const policy = document.querySelector(".policy-content");
+    const policy = document.querySelector<HTMLElement>(".policy-content");
     if (!policy) {
       setStatus("Policy text is unavailable to copy.");
       return;
